@@ -53,7 +53,7 @@ def test_inventory_views_show_days_and_the_wait(configured, answers, screen):
     days = {s: cells(next(ln for ln in full.splitlines() if f" {s} " in ln))[col] for s in ("T1", "T2", "T3")}
     assert days == {"T1": "66", "T2": "106", "T3": ""}                                   # T3: no filed date, no days
     assert "Filed → approved: median 86 days, average 86 (66–106) · 2 approvals" in " ".join(full.split())
-    unbuilt = out.split("Inventory · Approved, not built (2)")[1].split("eForms Form 1")[0]
+    unbuilt = out.split("Inventory · Approved, not built (2)")[1].split("Rushworxs Form 1 Helper")[0]
     assert "Days" in unbuilt and "66" in unbuilt and "Filed → approved" in unbuilt
     assert "median" not in out.split("Inventory · All")[0]                              # the home screen stays as it was
 

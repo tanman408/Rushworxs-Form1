@@ -20,7 +20,7 @@ NEXT = ".".join(map(str, (*update.parse(CUR)[:2], update.parse(CUR)[2] + 1)))
 
 def release_json(version=NEXT, **over):
     return json.dumps({"tag_name": f"v{version}", "body": "## Fixed\n- a thing", "draft": False, "prerelease": False,
-                       "html_url": f"https://github.com/SK360/eforms-form1/releases/tag/v{version}", **over}).encode()
+                       "html_url": f"https://github.com/tanman408/rushworxs-form1/releases/tag/v{version}", **over}).encode()
 
 
 def fake_zip(version=NEXT, files=None, top="eforms-form1-x"):
@@ -47,7 +47,7 @@ def github(monkeypatch):
             if url == update.LATEST_API and release is not None:
                 return release, url
             if url.endswith(".zip") and zip is not None:
-                return zip, final or "https://codeload.github.com/SK360/eforms-form1/zip/refs/tags/v" + NEXT
+                return zip, final or "https://codeload.github.com/tanman408/rushworxs-form1/zip/refs/tags/v" + NEXT
             raise update.UpdateError("GitHub can't be reached (offline)")
         monkeypatch.setattr(update, "_get", get)
         return state

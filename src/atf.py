@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ATF eForms Form 1 helper (suppressors, filed by a trust). See CLAUDE.md for the full picture.
+"""Rushworxs Form 1 Helper (ATF eForms Form 1) (suppressors, filed by a trust). See CLAUDE.md for the full picture.
 
 Normally run through the menu: ./atf (src/ui.py). These commands are the plain CLI underneath it:
   fill-5320 [row] [--date MM/DD/YYYY]
@@ -4116,7 +4116,7 @@ def cmd_fill_form1(args):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--version", action="version", version=f"eForms Form 1 helper {__version__}")
+    ap.add_argument("--version", action="version", version=f"Rushworxs Form 1 Helper {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("fields"); p.add_argument("pdf"); p.set_defaults(fn=cmd_fields)
     p = sub.add_parser("fill-5320"); p.add_argument("row", type=int, nargs="?"); p.add_argument("--date"); p.set_defaults(fn=cmd_fill_5320)

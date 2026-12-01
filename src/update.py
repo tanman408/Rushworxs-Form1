@@ -1,6 +1,6 @@
 """New versions: tell the user one is out, and update the helper from the menu (or `./atf update`). Stdlib only.
 
-Check: GitHub's "latest release" of SK360/eforms-form1 (drafts and pre-releases never count), at most once a day,
+Check: GitHub's "latest release" of tanman408/rushworxs-form1 (drafts and pre-releases never count), at most once a day,
 in a background thread at menu start; the answer is kept in out/update_check.json, so the home screen reads a file
 and never waits for the network. Offline or GitHub not answering = nothing shown. Off with `update_check: false` in
 data/trust.yaml (Settings > New versions). Nothing personal is sent: one anonymous GET with a generic User-Agent.
@@ -31,7 +31,7 @@ from pathlib import Path
 
 import atf
 
-REPO = "SK360/eforms-form1"
+REPO = "tanman408/rushworxs-form1"
 REPO_URL = f"https://github.com/{REPO}.git"  # git fetches the tag from here (a fork's own "origin" doesn't matter)
 LATEST_API = f"https://api.github.com/repos/{REPO}/releases/latest"
 ZIP_URL = "https://github.com/" + REPO + "/archive/refs/tags/{tag}.zip"

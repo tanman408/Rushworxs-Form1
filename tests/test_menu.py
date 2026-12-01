@@ -177,7 +177,7 @@ def test_inventory_screen(configured, answers, screen):
     assert full.index("T9") < full.index("T10") < full.index("T11") < full.index("T12")        # serial order
     assert "so far" in full and "…0011" in full and "900000011" not in full and "⚠ conditions" in full
     assert "4 suppressors · 2 approved · 1 in progress · 1 queued" in out
-    approved = out.split("Inventory · Approved (2)")[1].split("eForms Form 1")[0]                # just that view, not the home screen after
+    approved = out.split("Inventory · Approved (2)")[1].split("Rushworxs Form 1 Helper")[0]                # just that view, not the home screen after
     assert "T9" in approved and "T11" not in approved and "T12" not in approved
 
 
@@ -286,7 +286,7 @@ def test_sbr_inventory_view_and_summary(configured, answers, screen):
     answers(pick("Inventory"), "show", "sbrs", "back", QUIT)
     ui.menu()
     out = screen.getvalue()
-    view = out.split("Inventory · SBRs (2)")[1].split("eForms Form 1")[0]
+    view = out.split("Inventory · SBRs (2)")[1].split("Rushworxs Form 1 Helper")[0]
     assert view.index("R2") < view.index("R10") and "10.5" in view and "X15" in view and "eForm …0021" in view
     assert "T11" not in view                                                                    # suppressors not in this view
     assert view.count("✔ approved") == 2 and "2 SBRs · 2 approved" in view                     # same look as suppressors
@@ -342,7 +342,7 @@ def test_a_mix_of_types_in_the_menu_and_export(configured, answers, screen, monk
     ui.menu()
     out = screen.getvalue()
     assert opened == [folder / "G5.pdf"]
-    view = out.split("Inventory · Other NFA items (3)")[1].split("eForms Form 1")[0]
+    view = out.split("Inventory · Other NFA items (3)")[1].split("Rushworxs Form 1 Helper")[0]
     assert "1 SBR, 2 SBSs · 3 approved" in view and "SBS" in view and "Type" in view
     assert "· 1 SBR, 2 SBSs" in out                                                             # the home summary
     wb = load_workbook(atf.export_inventory(atf.OUT / "inv.xlsx"))
@@ -496,12 +496,12 @@ def test_version_on_home_and_cli(configured, answers, screen, capsys, monkeypatc
     queue(("S1", "9"))
     answers(QUIT)
     ui.menu()
-    assert f"eForms Form 1 v{atf.__version__} · Helped you out? Follow @sk360.3d2a on Instagram\n" in screen.getvalue()
+    assert f"Rushworxs Form 1 Helper v{atf.__version__} · rushworxs.com\n" in screen.getvalue()
     assert f"## {atf.__version__} " in (atf.ROOT / "CHANGELOG.md").read_text(encoding="utf-8")   # released with notes
     monkeypatch.setattr(sys, "argv", ["atf", "--version"])
     with pytest.raises(SystemExit):
         atf.main()
-    assert capsys.readouterr().out.strip() == f"eForms Form 1 helper {atf.__version__}"
+    assert capsys.readouterr().out.strip() == f"Rushworxs Form 1 Helper {atf.__version__}"
 
 
 # ---------- issue #9: a way back from File ----------

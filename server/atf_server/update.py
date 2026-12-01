@@ -23,7 +23,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-REPO = "SK360/eforms-form1"
+REPO = "tanman408/rushworxs-form1"
 REPO_URL = f"https://github.com/{REPO}.git"
 LATEST_API = f"https://api.github.com/repos/{REPO}/releases/latest"
 ROOT = Path(__file__).resolve().parents[2]  # the checkout on a plain install (tests point it elsewhere)

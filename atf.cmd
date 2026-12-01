@@ -1,5 +1,5 @@
 @echo off
-rem eForms Form 1 helper (Windows). ".\atf.cmd" opens the menu; ".\atf.cmd <command> ..." runs the plain CLI (src\atf.py).
+rem Rushworxs Form 1 Helper (Windows). ".\atf.cmd" opens the menu; ".\atf.cmd <command> ..." runs the plain CLI (src\atf.py).
 setlocal
 cd /d "%~dp0"
 if not exist .venv\Scripts\python.exe (

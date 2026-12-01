@@ -16,7 +16,7 @@ try it, an issue saying how it went helps.
 ## 1. Get it and set your address
 
 ```bash
-git clone https://github.com/SK360/eforms-form1.git atf-inventory
+git clone https://github.com/tanman408/rushworxs-form1.git atf-inventory
 cd atf-inventory/server
 ```
 

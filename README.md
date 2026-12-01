@@ -1,6 +1,6 @@
-# eForms Form 1 helper (suppressors, filed by a trust or by you as an individual)
+# Rushworxs Form 1 Helper (suppressors, filed by a trust or by you as an individual)
 
-*Made by [@sk360.3d2a on Instagram](https://www.instagram.com/sk360.3d2a/) · [u/StruggleFearless2947 on Reddit](https://www.reddit.com/user/StruggleFearless2947/). Helped you out? Give me a follow on Instagram.*
+*Published free by [Rushworxs](https://rushworxs.com), an FFL/SOT dealer and gunsmith in Mendon, Utah. Based on [eforms-form1](https://github.com/SK360/eforms-form1) by SK360 ([@sk360.3d2a on Instagram](https://www.instagram.com/sk360.3d2a/)), used under the MIT License. Questions: [sales@rushworxs.com](mailto:sales@rushworxs.com).*
 
 Fills and submits ATF Form 1s in eForms for suppressors you make, either through your trust (it prepares the 5320.23
 Responsible Person Questionnaire for each one) or as an individual. After a batch it makes the CLEO notification
@@ -8,7 +8,7 @@ packet to print and mail. It also keeps your inventory: approvals read back from
 phone. You stay in the loop: you log in, optionally type your SSN, and enter the emailed code and your PIN for every
 submission.
 
-> **Disclaimer.** Unofficial, provided as-is with no warranty, not affiliated with or endorsed by ATF. You are solely
+> **Disclaimer.** Unofficial, provided as-is with no warranty, not affiliated with or endorsed by ATF. Rushworxs does not file, review or see anything you submit with it. You are solely
 > responsible for every application it files for you: each submission is your certification under penalty of perjury.
 > Review what it fills, check ATF's eForms terms of use, and stop if anything looks wrong. It never asks for, stores or
 > types your password, SSN, emailed code or PIN.
@@ -79,8 +79,8 @@ compares them with your records) and **Check my setup**. Your inventory on your 
 
 ### Get it
 - **With Git** (Mac: built in; Windows: install https://git-scm.com/download/win):
-  `git clone https://github.com/SK360/eforms-form1.git`.
-- **Without Git:** download the ZIP of the latest release from https://github.com/SK360/eforms-form1/releases and
+  `git clone https://github.com/tanman408/rushworxs-form1.git`.
+- **Without Git:** download the ZIP of the latest release from https://github.com/tanman408/rushworxs-form1/releases and
   unzip it.
 
 **Updates:** when a new version is out, the home screen says so and the menu offers **⬆ Update to version …**. It

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Menu interface for the eForms Form 1 helper. Run ./atf (no arguments).
+"""Menu interface for the Rushworxs Form 1 Helper. Run ./atf (no arguments).
 ./atf <command> ... runs the plain CLI in atf.py instead (fill-form1, fill-5320, inspect, fields)."""
 import os
 import re
@@ -170,14 +170,14 @@ def summary(rows):
                          if nfa_queue else []))
 
 
-INSTAGRAM = "https://www.instagram.com/sk360.3d2a/"
+RUSHWORXS = "https://rushworxs.com"
 
 
 def home(rows):
     con.clear()
     # Its own line, not the table's title: that wraps at the table's width. No trust name: the screen gets shared.
-    con.print(f"[bold]eForms Form 1[/] [dim]v{atf.__version__} · Helped you out? Follow "
-              f"[link={INSTAGRAM}]@sk360.3d2a[/link] on Instagram[/]", soft_wrap=True, highlight=False)
+    con.print(f"[bold]Rushworxs Form 1 Helper[/] [dim]v{atf.__version__} · "
+              f"[link={RUSHWORXS}]rushworxs.com[/link][/]", soft_wrap=True, highlight=False)
     con.print(queue_table(rows))
     con.print(f"  {summary(rows)}")
     rejected = sum(1 for r in rows if r["status"] == "disapproved")
@@ -1260,7 +1260,7 @@ def settings_flow(first=False):
     t = yaml.safe_load(path.read_text(encoding="utf-8-sig")) if path.exists() else {}
     if first:
         con.print(Panel("[bold]Welcome.[/] This sets up your details once; you can change them later in Settings.\n\n"
-                        + escape(DISCLAIMER), title="eForms Form 1 helper", border_style="cyan", expand=False))
+                        + escape(DISCLAIMER), title="Rushworxs Form 1 Helper", border_style="cyan", expand=False))
         if not questionary.confirm("I understand and accept", default=False).ask():
             sys.exit("Setup not completed.")
         _rare_breed_check()
@@ -2095,7 +2095,7 @@ def menu():
             rows = atf.load_rows()
         except remote.ServerError as e:  # unreachable, and nothing seen yet to show
             con.clear()
-            con.print(f"[bold]eForms Form 1[/] [dim]v{atf.__version__}[/]\n  [red]✖ Your inventory server can't be reached: "
+            con.print(f"[bold]Rushworxs Form 1 Helper[/] [dim]v{atf.__version__}[/]\n  [red]✖ Your inventory server can't be reached: "
                       f"{escape(str(e))}[/]")
             what = questionary.select("What next?", choices=[questionary.Choice("Try again", "again"),
                                       questionary.Choice("Settings", settings_menu), questionary.Choice("Quit", "quit")]).ask()
