@@ -1027,7 +1027,9 @@ GENERATOR_URL = "https://jakepro716.github.io/atf-5320-generator/"
 DISCLAIMER = ("This is an unofficial helper, provided as-is with no warranty, and not affiliated with or endorsed by ATF. "
               "You are solely responsible for every application it files for you: each submission is YOUR certification "
               "under penalty of perjury. Review what it fills, check ATF's eForms terms of use, and stop if anything looks wrong.\n\n"
-              "It never asks for, stores or types your password, SSN, emailed code or PIN.")  # no hard wraps: the panel wraps it
+              "It never asks for, stores or types your password, SSN, emailed code or PIN.\n\n"
+              "Original tool by SK360 (github.com/SK360/eforms-form1, @sk360.3d2a on Instagram). "
+              "Published by Rushworxs (rushworxs.com) under the MIT License.")  # no hard wraps: the panel wraps it
 STATES = ["Alabama", "Alaska", "Arizona", "Arkansas", "California", "Colorado", "Connecticut", "Delaware", "District of Columbia",
           "Florida", "Georgia", "Hawaii", "Idaho", "Illinois", "Indiana", "Iowa", "Kansas", "Kentucky", "Louisiana", "Maine",
           "Maryland", "Massachusetts", "Michigan", "Minnesota", "Mississippi", "Missouri", "Montana", "Nebraska", "Nevada",

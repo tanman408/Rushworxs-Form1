@@ -408,6 +408,12 @@ phone:
 - Phone page from the helper doesn't load: same Wi-Fi? Allow Python through the computer's firewall.
 - With an inventory server: [server/README.md](server/README.md) covers what happens when it can't be reached.
 
+## Credits
+This tool was written by **SK360**: [github.com/SK360/eforms-form1](https://github.com/SK360/eforms-form1) ·
+[@sk360.3d2a on Instagram](https://www.instagram.com/sk360.3d2a/) ·
+[u/StruggleFearless2947 on Reddit](https://www.reddit.com/user/StruggleFearless2947/). If it helped you out, give them a
+follow. [Rushworxs](https://rushworxs.com) (Mendon, Utah) rebranded it and publishes this copy for free.
+
 ## License
 MIT (see [LICENSE](LICENSE)): use, change and share it freely; it comes as is, with no warranty. The PDF library it
 installs, PyMuPDF, has its own license (AGPL-3.0); that matters only if you bundle it into something you distribute.
