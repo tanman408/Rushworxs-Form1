@@ -44,7 +44,9 @@ rich + questionary. Built interactively 2026-10-08/09. Personal status for a giv
 
 ## Window version (src/gui.py + src/gui.html; Rushworxs, stage 1 2026-12-01)
 `./atf gui` / the double-click launchers `Rushworxs Form 1 Helper.cmd|.command`: a stdlib ThreadingHTTPServer on
-127.0.0.1 only (8766, else any free port), random key per run (`?k=` / `X-Key`), Host header must be 127.0.0.1/localhost
+127.0.0.1 only (8766, else any free port; `_Server` never shares a port: Windows' SO_REUSEADDR let a second copy bind
+8766 too and answer the first one's page "from an earlier run"; a second start finds the open copy through
+`out/gui-link.txt` + `/api/ping` and just opens it; an old tab with a wrong key gets `STALE_PAGE`), random key per run (`?k=` / `X-Key`), Host header must be 127.0.0.1/localhost
 (DNS rebinding), POSTs JSON only, strict CSP, nothing external (the logo is a data: link). The page polls
 `/api/job?since=n`; the engine's emit/ask go to `gui.Job` (ask blocks the filing thread until the page answers;
 `step` events are dropped: they carry personal values). Filing = the menu's file_flow (stamp, CLEO copies,
@@ -78,6 +80,12 @@ unsigned = SmartScreen "More info > Run anyway"), smoke-tests a silent install +
 release. Fixed names, so `releases/latest/download/<name>` always works (README "Start here", `START HERE.txt`). An
 installed copy has no .git, so the updater uses its ZIP path. The launchers check `import yaml, fitz, playwright` and
 run the installer when that fails (a half-finished install used to look installed).
+`RedirectionGuard=no` in setup.iss: Inno Setup's default RedirectionGuard was inherited by install.cmd, so uv's
+minor-version junction under .uv\python failed for NON-admin users ("untrusted mount point", os error 448; Tanner,
+Dec 1 2026; GitHub's runners are admin and hid it). CI job `installer` installs Setup.exe as a new normal user through
+a scheduled task (needs SeBatchLogonRight, granted with secedit) and checks .venv's home is .uv\python.
+**Commits to this PUBLIC repo carry no `Claude-Session:` line** (Tanner, Dec 1 2026: he doesn't want the chat link
+public). Older commits keep theirs; don't rewrite history for it.
 
 ## Commands
 `./atf` with no arguments opens the menu. `./atf <command> ...` (= `.venv/bin/python src/atf.py <command> ...`) is the
