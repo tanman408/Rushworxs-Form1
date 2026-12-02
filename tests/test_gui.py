@@ -71,7 +71,10 @@ def test_first_run_says_setup_comes_first(sandbox, app):
 
 def test_add_a_run_of_serials(configured, app):
     queue(("A101", "9"))
-    assert app("/api/preview", {"count": 3, "serial": "A102"})[1]["serials"] == ["A102", "A103", "A104"]
+    assert app("/api/preview", {"count": 3, "serial": "A102"})[1] == {"serials": ["A102", "A103", "A104"], "taken": []}
+    assert app("/api/preview", {"count": 2, "serial": "A100"})[1]["taken"] == ["A101"]
+    assert app("/api/preview", {"count": 3, "serial": "stinkyfarts1"})[1]["serials"] == ["stinkyfarts1", "stinkyfarts2", "stinkyfarts3"]
+    assert app("/api/state")[1]["add_defaults"]["serial"] == "A102"          # the next serial, filled in for you
     status, r = app("/api/add", {"count": "3", "serial": "A102", "caliber": "9", "length": "7.5"})
     assert status == 200 and r["added"] == ["A102", "A103", "A104"]
     rows = atf.load_rows()

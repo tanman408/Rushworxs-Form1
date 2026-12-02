@@ -86,6 +86,7 @@
   footer { text-align:center; color:var(--muted); font-size:13px; margin-top:30px; }
   footer a { color:var(--muted); }
   .hide { display:none; }
+  .serials .chips { gap:6px; margin:6px 0 0; } .serials .pill { font-size:13px; }
 </style>
 </head>
 <body>
@@ -201,24 +202,40 @@ function inventoryCard() {
 }
 
 // ---------- add ----------
+function autoSerial(set) {
+  try { if (set !== undefined) localStorage.setItem("autoSerial", set ? "1" : "0"); return localStorage.getItem("autoSerial") !== "0"; }
+  catch (e) { return true; }
+}
 function addScreen() {
   screen = "add";
   const d = S.add_defaults;
   const count = h("input", { type: "number", min: 1, max: 100, value: "1", id: "count" });
-  const serial = h("input", { type: "text", value: d.serial, id: "serial", autocomplete: "off" });
+  const serial = h("input", { type: "text", value: autoSerial() ? d.serial : "", id: "serial", autocomplete: "off",
+                              placeholder: "e.g. A101 or STINKY1" });
   const cal = h("input", { type: "text", value: d.caliber, id: "cal", autocomplete: "off" });
   const len = h("input", { type: "text", value: d.length, id: "len", autocomplete: "off" });
-  const prev = h("div", { class: "hint" }), msg = h("div");
+  const prev = h("div", { class: "serials" }), msg = h("div");
   const firstLabel = h("label", { for: "serial" }, "Serial number");
+  const auto = h("input", { type: "checkbox", checked: autoSerial(), onchange: e => {
+    autoSerial(e.target.checked);
+    if (e.target.checked && !serial.value.trim()) serial.value = S.add_defaults.serial;
+    refresh();
+  } });
   let t = null;
   const refresh = () => {
     const n = parseInt(count.value || "1", 10) || 1;
     firstLabel.textContent = n > 1 ? `First of the ${n} serial numbers` : "Serial number";
     clearTimeout(t);
     t = setTimeout(async () => {
-      if (n < 2 || !serial.value.trim()) return prev.textContent = "";
-      try { const p = await api("/api/preview", { count: n, serial: serial.value });
-        prev.textContent = p.serials.length ? `Adds ${p.serials[0]} – ${p.serials[p.serials.length - 1]}` : "The serial needs a number to count up from (like A101).";
+      if (!serial.value.trim()) return prev.replaceChildren();
+      try {
+        const p = await api("/api/preview", { count: n, serial: serial.value });
+        if (!p.serials.length) return prev.replaceChildren(h("div", { class: "err" },
+          "To add several, the serial needs a number at the end to count up from (like STINKY1)."));
+        const list = p.serials.length <= 12 ? p.serials : [...p.serials.slice(0, 4), "…", ...p.serials.slice(-3)];
+        prev.replaceChildren(h("div", { class: "hint" }, p.serials.length === 1 ? "Adds:" : `Adds ${p.serials.length}:`),
+          h("div", { class: "chips small" }, list.map(x => h("span", { class: "pill " + (p.taken.includes(x) ? "s-disapproved" : "s-queued") },
+            x + (p.taken.includes(x) ? " (already in your list)" : "")))));
       } catch (e) {}
     }, 200);
   };
@@ -230,20 +247,24 @@ function addScreen() {
       const a = r.added;
       msg.replaceChildren(h("div", { class: "okline" }, "✔ Added " + (a.length === 1 ? a[0] : `${a[0]} – ${a[a.length - 1]} (${a.length} suppressors)`)));
       await load();
-      serial.value = S.add_defaults.serial; count.value = "1"; refresh();
+      serial.value = autoSerial() ? S.add_defaults.serial : ""; count.value = "1"; refresh(); serial.focus();
     } catch (e) { msg.replaceChildren(h("div", { class: "err" }, "✖ " + e.message)); }
   };
   show(h("h1", {}, "Add suppressors"),
-    h("p", { class: "sub" }, "Add one, or a run with serials that count up (A101, A102, …) and the same caliber and length."),
+    h("p", { class: "sub" }, "Add one, or several at once: the number at the end of the serial counts up (STINKY1, STINKY2, …)."),
     h("div", { class: "card" },
       h("label", { for: "count" }, "How many?"), count,
-      firstLabel, serial, prev,
+      firstLabel, serial,
+      h("label", { class: "check", style: "margin:10px 0 4px" }, auto,
+        h("span", {}, "Fill in the next serial for me ", h("span", { class: "muted" }, "(the last one you added, plus 1)"))),
+      prev,
       h("div", { class: "row2" },
         h("div", {}, h("label", { for: "cal" }, "Caliber"), cal, h("div", { class: "hint" }, "e.g. 9, 22, 5.56, 30")),
         h("div", {}, h("label", { for: "len" }, "Overall length (inches)"), len, h("div", { class: "hint" }, "e.g. 12 or 6.5"))),
       h("div", { class: "actions", style: "margin-top:20px" }, h("button", { class: "primary", onclick: add }, "Add to the queue"),
         h("button", { onclick: home }, "Done")), msg),
     h("p", { class: "muted small" }, "SBRs, SBSs and AOWs: add them in the menu version for now (Add > An SBR, SBS or AOW)."));
+  refresh();
   serial.focus();
 }
 

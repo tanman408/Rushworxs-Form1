@@ -150,7 +150,8 @@ def preview_serials(body):
     except ValueError:
         n = 1
     run = ui.serial_run(str(body.get("serial") or "").strip(), n)
-    return {"serials": run}
+    taken = {r["serial_number"].upper() for r in atf.load_rows()}
+    return {"serials": run, "taken": [x for x in run if x.upper() in taken]}
 
 
 # ---------- Filing ----------
