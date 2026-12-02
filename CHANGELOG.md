@@ -15,6 +15,11 @@ changed. Without Git, download the new release's ZIP and copy your `data`, `form
   glance, **Add suppressors**, and **File** with a live screen (each page ticked off, the read-back checks, a "your
   turn" box for the emailed code and PIN, and buttons for the helper's questions). Setup, Check approvals, SBRs and
   the other menus are still in the menu version (`./atf`) for now. Not yet tested on a real eForms filing.
+- **Window version, stage 2: setup and Settings in the window.** One page with everything the menu's setup asks:
+  pick your signed 5320.23 and it fills in what it can read (never the SSN), then you, questions 11 (individuals),
+  CLEO, firearm, your files (picked with a normal file picker; the helper keeps its own copy in `data/files`),
+  supporting documents and the trust's other responsible persons. Anything missing or wrong is marked in red and
+  nothing is saved until it's all right. Settings this page doesn't show are kept as they are.
 
 ## 1.7.1 (2026-11-29)
 

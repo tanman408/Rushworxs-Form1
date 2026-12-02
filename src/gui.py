@@ -7,7 +7,8 @@ black window). Every request needs the random key made for this run, and the Hos
 address (so another website can't talk to it). Nothing goes to the internet; the page loads nothing from anywhere else.
 
 Stage 1: home (inventory), Add suppressors, File with a live progress screen (pages ticked off, read-back checks,
-"your turn" for the emailed code and PIN, questions the engine asks). Setup and the other menus are still in ./atf.
+"your turn" for the emailed code and PIN, questions the engine asks). Stage 2: setup / Settings (gui_settings.py).
+Check approvals and the other menus are still in ./atf.
 
 Branding lives only in BRAND below (and nowhere in gui.html), so an unbranded copy is one edit.
 """
@@ -25,6 +26,7 @@ from types import SimpleNamespace
 from urllib.parse import parse_qs, urlparse
 
 import atf
+import gui_settings
 import ui
 import update
 
@@ -390,6 +392,8 @@ def make_handler(key, port_ref, stop):
                                   [("Content-Security-Policy", csp)])
             if url.path == "/api/state":
                 return self._send(200, state())
+            if url.path == "/api/settings":
+                return self._send(200, gui_settings.view())
             if url.path == "/api/job":
                 try:
                     since = max(0, int((parse_qs(url.query).get("since") or ["0"])[0]))
@@ -402,6 +406,8 @@ def make_handler(key, port_ref, stop):
             url = urlparse(self.path)
             if not self._allowed(url):
                 return
+            if url.path == "/api/upload":
+                return self._upload(url)
             if not (self.headers.get("Content-Type") or "").startswith("application/json"):
                 return self._send(415, {"error": "JSON only"})
             try:
@@ -413,7 +419,9 @@ def make_handler(key, port_ref, stop):
                     raise ValueError
             except (ValueError, TypeError):
                 return self._send(400, {"error": "bad request"})
-            routes = {"/api/add": add_suppressors, "/api/preview": preview_serials, "/api/prepare": prepare,
+            routes = {"/api/settings": gui_settings.save,
+                      "/api/template-read": lambda b: gui_settings.read_template(b.get("token"), bool(b.get("person"))),
+                      "/api/add": add_suppressors, "/api/preview": preview_serials, "/api/prepare": prepare,
                       "/api/file": JOB.start, "/api/answer": lambda b: (JOB.answer(b.get("id"), b.get("text")), {"ok": True})[1],
                       "/api/open": lambda b: JOB.open_file(b.get("key")), "/api/quit": lambda b: _quit(stop)}
             fn = routes.get(url.path)
@@ -421,12 +429,33 @@ def make_handler(key, port_ref, stop):
                 return self._send(404, {"error": "not found"})
             try:
                 return self._send(200, fn(body))
+            except gui_settings.FieldErrors as e:
+                return self._send(400, {"error": str(e), "fields": e.fields})
             except Refused as e:
                 return self._send(400, {"error": str(e)})
             except (OSError, ValueError) as e:  # OSError: e.g. the inventory is open in Excel (Windows)
                 return self._send(409, {"error": f"Not saved: {e}"})
             except atf.ServerReadOnly as e:
                 return self._send(409, {"error": str(e)})
+        def _upload(self, url):
+            """A picked file's bytes (the page sends them raw). The key must come in the header: a plain form on
+            another site can't set one."""
+            if not hmac.compare_digest((self.headers.get("X-Key") or "").encode(), key.encode()):
+                return self._send(403, {"error": "not allowed"})
+            try:
+                size = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                size = 0
+            if size > gui_settings.UPLOAD_MAX:
+                return self._send(413, {"error": "That file is over 25 MB"})
+            data = self.rfile.read(size) if size else b""
+            from urllib.parse import unquote
+            name = unquote(self.headers.get("X-Name") or "file")
+            kind = (parse_qs(url.query).get("kind") or ["any"])[0]
+            try:
+                return self._send(200, gui_settings.upload(name, data, kind))
+            except ValueError as e:
+                return self._send(400, {"error": str(e)})
     return Handler
 
 

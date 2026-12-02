@@ -86,6 +86,19 @@
   footer { text-align:center; color:var(--muted); font-size:13px; margin-top:30px; }
   footer a { color:var(--muted); }
   .hide { display:none; }
+  select, textarea { font:inherit; width:100%; max-width:360px; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; }
+  textarea { max-width:100%; resize:vertical; }
+  .fld.bad input[type=text], .fld.bad select, .fld.bad textarea { border-color:var(--red); background:#fff7f7; }
+  .boxes { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:2px 16px; }
+  .radio.big { padding:10px 12px; border:1px solid var(--line); border-radius:10px; margin:8px 0; }
+  .q { padding:10px 0; border-bottom:1px solid var(--line); } .yn { display:flex; gap:22px; margin-top:4px; }
+  .pick { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .doc { display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; padding:6px 0; } .doc .fld { flex:1; min-width:220px; }
+  .person { display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); }
+  .person.edit { display:block; background:#fafafa; border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:10px 0; }
+  .savebar { position:sticky; bottom:0; background:var(--bg); padding:14px 0; display:flex; gap:12px; align-items:center; flex-wrap:wrap;
+             border-top:1px solid var(--line); }
+  p.pre { white-space:pre-wrap; } a { color:var(--blue); }
   .serials .chips { gap:6px; margin:6px 0 0; } .serials .pill { font-size:13px; }
 </style>
 </head>
@@ -93,6 +106,7 @@
 <header>
   <div class="name" id="brand">Form 1 Helper</div><div class="ver" id="ver"></div>
   <div class="spacer"></div>
+  <button id="settingsBtn" title="Your details, CLEO, files">Settings</button>
   <button id="quit" title="Close the helper">Quit</button>
 </header>
 <main id="main"><p class="muted">Loading…</p></main>
@@ -151,12 +165,14 @@ async function home() {
   try { await load(); } catch (e) { return show(h("div", { class: "banner bad" }, e.message)); }
   if (S.job && S.job.running) return progress(true);
   const c = S.counts, top = [];
-  if (!S.setup || S.settings_problems.length) {
-    top.push(h("div", { class: "banner warn" },
-      h("b", {}, S.setup ? "Settings aren't finished, so filing can't start yet." : "First time? Setup comes first."),
-      h("div", {}, "For now, setup is in the menu version: double-click ", h("b", {}, "atf.cmd"), " (Windows) or run ",
-        h("b", {}, "./atf"), " (Mac), and choose Settings. It's coming to this window next."),
-      S.settings_problems.length ? h("ul", {}, S.settings_problems.slice(0, 8).map(p => h("li", {}, p))) : null));
+  if (!S.setup) {
+    top.push(h("div", { class: "banner info" }, h("b", {}, "First time? Set up your details once. "),
+      "It takes about 10 minutes: have your signed 5320.23 template (trusts), fingerprint file (.eft), a photo of you and your trust PDF ready. ",
+      h("div", { style: "margin-top:10px" }, h("button", { class: "gold", onclick: settingsScreen }, "Start setup"))));
+  } else if (S.settings_problems.length) {
+    top.push(h("div", { class: "banner warn" }, h("b", {}, "Settings aren't finished, so filing can't start yet."),
+      h("ul", {}, S.settings_problems.slice(0, 8).map(p => h("li", {}, p))),
+      h("button", { onclick: settingsScreen }, "Open Settings")));
   }
   if (S.problem) top.push(h("div", { class: "banner bad" }, S.problem));
   if (c.pending) top.push(h("div", { class: "banner warn" }, h("b", {}, plural(c.pending, "Form 1 is", "Form 1s are") + " pending: "),
@@ -418,6 +434,223 @@ function resultCard(r) {
   parts.push(h("div", { class: "actions", style: "margin-top:16px" }, h("button", { class: "primary", onclick: home }, "Back to my Form 1s")));
   return h("div", { class: "card" }, parts);
 }
+// ---------- settings (setup) ----------
+let V = null, F = null, REG = {}, WEL = null;
+function getp(o, path) { return path.split(".").reduce((a, k) => (a == null ? undefined : a[k]), o); }
+function setp(o, path, v) { const ks = path.split("."); const last = ks.pop(); const t = ks.reduce((a, k) => a[k], o); t[last] = v; }
+function field(key, label, input, hint) {
+  const err = h("div", { class: "err small hide" });
+  const w = h("div", { class: "fld" }, label ? h("label", {}, label) : null, input, hint ? h("div", { class: "hint" }, hint) : null, err);
+  REG[key] = { w, err };
+  return w;
+}
+function txt(obj, path, key, label, opts) {
+  opts = opts || {};
+  const el = h(opts.area ? "textarea" : "input", { type: "text", value: getp(obj, path) || "", autocomplete: "off", placeholder: opts.ph || "",
+    rows: opts.area ? 3 : null, oninput: e => { setp(obj, path, e.target.value); if (opts.oninput) opts.oninput(e.target.value); } });
+  if (opts.area) el.value = getp(obj, path) || "";
+  return field(key, label, el, opts.hint);
+}
+function sel(obj, path, key, label, choices, opts) {
+  opts = opts || {};
+  const cur = getp(obj, path) || "";
+  const el = h("select", { onchange: e => { setp(obj, path, e.target.value); if (opts.onchange) opts.onchange(e.target.value); } },
+    opts.blank ? h("option", { value: "" }, opts.blank) : null,
+    choices.map(c => { const o = h("option", { value: c }, c); if (String(c).toUpperCase() === String(cur).toUpperCase()) o.selected = true; return o; }));
+  return field(key, label, el, opts.hint);
+}
+function raceBoxes(obj, key) {
+  const have = new Set(obj.race || []);
+  return field(key, "Race / ethnicity (as eForms lists it; tick one or more)", h("div", { class: "boxes" }, V.races.map(r =>
+    h("label", { class: "radio" }, h("input", { type: "checkbox", checked: have.has(r), onchange: e => {
+      e.target.checked ? have.add(r) : have.delete(r); obj.race = V.races.filter(x => have.has(x)); } }), r))));
+}
+function birthplace(obj, pre) {
+  const box = h("div");
+  const draw = () => box.replaceChildren(
+    h("label", { class: "radio" }, h("input", { type: "checkbox", checked: obj.born_us, onchange: e => { obj.born_us = e.target.checked; draw(); } }),
+      "Born in the United States"),
+    obj.born_us ? sel(obj, "birth_state", pre + "birth_state", "State of birth", V.states, { blank: "Pick a state" })
+      : txt(obj, "birth_country", pre + "birth_country", "Country of birth, as eForms spells it", { ph: "e.g. GERMANY" }));
+  draw();
+  return box;
+}
+async function uploadFile(file, kind) {
+  const r = await fetch("/api/upload?kind=" + kind, { method: "POST", body: file,
+    headers: { "X-Key": KEY, "X-Name": encodeURIComponent(file.name), "Content-Type": "application/octet-stream" } });
+  let d = {}; try { d = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(d.error || "Upload failed");
+  return d;
+}
+function filePick(obj, path, key, label, kind, opts) {
+  opts = opts || {};
+  const accept = { pdf: ".pdf", eft: ".eft", photo: ".jpg,.jpeg,.png", any: "" }[kind];
+  const status = h("span", { class: "muted" }), note = h("div", { class: "small" });
+  const input = h("input", { type: "file", accept, class: "hide", onchange: async e => {
+    const file = e.target.files[0]; if (!file) return;
+    status.textContent = "Uploading " + file.name + "…";
+    try { const d = await uploadFile(file, kind); setp(obj, path, { token: d.token, name: d.name }); draw(); if (opts.after) opts.after(d, note); }
+    catch (err) { status.textContent = "✖ " + err.message; }
+    e.target.value = "";
+  } });
+  const btn = h("button", { onclick: () => input.click() });
+  const draw = () => {
+    const v = getp(obj, path);
+    btn.textContent = opts.button || (v ? "Change" : "Pick the file");
+    if (opts.button) return status.replaceChildren();
+    status.replaceChildren(v ? (v.token ? h("span", { class: "t-ok" }, "✔ " + v.name + " (new)") :
+      v.ok === false ? h("span", { class: "t-bad" }, "✖ " + v.name + " isn't there any more: pick it again") : "✔ " + v.name) : "Not picked yet");
+  };
+  draw();
+  return field(key, label, h("div", { class: "pick" }, btn, " ", status, input, note), opts.hint);
+}
+async function settingsScreen() {
+  screen = "settings";
+  try { V = await api("/api/settings"); } catch (e) { return show(h("div", { class: "banner bad" }, e.message)); }
+  F = V.form; REG = {}; LAST_ERR = {}; WEL = V.first ? { accept: false, rarebreed: false } : null;
+  drawSettings();
+}
+function drawSettings(saved) {
+  REG = {};
+  const trust = F.kind === "trust", parts = [];
+  const welcome = WEL;
+  if (V.first) {
+    parts.push(h("div", { class: "card" }, h("h2", {}, "Welcome"),
+      h("p", { class: "pre" }, V.disclaimer),
+      field("accept", null, h("label", { class: "check" }, h("input", { type: "checkbox", checked: welcome.accept, onchange: e => welcome.accept = e.target.checked }), "I understand and accept")),
+      h("p", { style: "margin:14px 0 4px;font-weight:600" }, "Do you own a RareBreed product?"),
+      h("label", { class: "radio" }, h("input", { type: "radio", name: "rb", checked: !welcome.rarebreed, onchange: () => welcome.rarebreed = false }), "No"),
+      h("label", { class: "radio" }, h("input", { type: "radio", name: "rb", checked: welcome.rarebreed, onchange: () => welcome.rarebreed = true }), "Yes")));
+  }
+  parts.push(h("div", { class: "card" }, h("h2", {}, "Who files the Form 1s?"),
+    h("label", { class: "radio big" }, h("input", { type: "radio", name: "kind", checked: trust, onchange: () => { F.kind = "trust"; drawSettings(); } }),
+      h("span", {}, h("b", {}, "A trust"), h("span", { class: "muted" }, " · you're a responsible person; a 5320.23 goes with each form"))),
+    h("label", { class: "radio big" }, h("input", { type: "radio", name: "kind", checked: !trust, onchange: () => { F.kind = "individual"; drawSettings(); } }),
+      h("span", {}, h("b", {}, "Me, as an individual"), h("span", { class: "muted" }, " · no 5320.23; you answer questions 11.A–11.M once here")))));
+  if (trust) {
+    parts.push(h("div", { class: "card" }, h("h2", {}, "Your 5320.23 template"),
+      h("p", {}, "Make it once at ", h("a", { href: V.generator, target: "_blank", rel: "noopener" }, "the 5320.23 generator"),
+        ": Form 1, your details, your CLEO, sign it, and use serial ", h("b", {}, "TEMPLATE"), " and caliber ", h("b", {}, "00"),
+        " (they're replaced for each suppressor). Download the ATF copy and pick it here."),
+      filePick(F, "template", "template", "Signed 5320.23 (ATF copy, PDF)", "pdf", { after: async (d, note) => {
+        try { const r = await api("/api/template-read", { token: d.token });
+          Object.entries(r.fields).forEach(([k, v]) => setp(F, k, v));
+          drawSettings();
+          const n = r.count ? `✔ Read ${r.count} answers from it (never the SSN). Check them below.` : "";
+          setTimeout(() => { const w = REG.template && REG.template.w.querySelector(".small"); if (w) w.replaceChildren(...[
+            n ? h("div", { class: "t-ok" }, n) : null, r.warn ? h("div", { class: "log warn" }, "⚠ " + r.warn) : null].filter(Boolean)); }, 0);
+        } catch (e) {} } }),
+      h("div", { class: "row2" }, txt(F, "trust_name", "trust_name", "Trust name (exactly as on the trust document)"),
+        txt(F, "title", "title", "Your title in the trust", { ph: "Settlor" }))));
+  }
+  parts.push(h("div", { class: "card" }, h("h2", {}, trust ? "You (responsible person 1)" : "You (the applicant)"),
+    trust ? null : h("p", { class: "muted" }, "Your name, address, phone and email come from your eForms account."),
+    h("div", { class: "row2" }, txt(F, "dob", "dob", "Date of birth", { ph: "MM/DD/YYYY" }), sel(F, "sex", "sex", "Sex (as eForms lists it)", ["Male", "Female"])),
+    raceBoxes(F, "race"), birthplace(F, ""),
+    sel(F, "home_state", "home_state", "State you live in", V.states, { blank: "Pick a state" })));
+  if (!trust) {
+    parts.push(h("div", { class: "card" }, h("h2", {}, "Questions 11.A–11.M"),
+      h("p", { class: "muted" }, "ATF's wording. Your answers are filled in on each form, checked on the verify page and shown for you to confirm before every batch. This helper only files when every answer is No. 11.M.2 is answered N/A."),
+      V.questions.map(q => field("answers." + q.id, null, h("div", { class: "q" }, h("div", {}, h("b", {}, q.id + " "), q.text),
+        h("div", { class: "yn" }, ["No", "Yes"].map(a => h("label", { class: "radio" },
+          h("input", { type: "radio", name: "q" + q.id, checked: F.answers[q.id] === a, onchange: () => F.answers[q.id] = a }), a)))))),
+      txt(F, "upin", "upin", "UPIN, if ATF issued you one (else leave empty)")));
+  }
+  parts.push(h("div", { class: "card" }, h("h2", {}, "CLEO (the chief law enforcement officer you notify)"),
+    h("div", { class: "row2" }, txt(F, "cleo.department", "cleo.department", "Agency / department"), txt(F, "cleo.official", "cleo.official", "Official's name")),
+    h("div", { class: "row2" }, txt(F, "cleo.title", "cleo.title", "Official's title"), txt(F, "cleo.street", "cleo.street", "Street address")),
+    h("div", { class: "row2" }, txt(F, "cleo.city", "cleo.city", "City"), txt(F, "cleo.zip", "cleo.zip", "ZIP")),
+    h("div", { class: "row2" }, txt(F, "cleo.county", "cleo.county", "County (without \"County\")"),
+      sel(F, "cleo.state", "cleo.state", "State", V.states, { blank: "Pick a state" }))));
+  const count = h("span", { class: "muted" });
+  const setCount = v => { count.textContent = `${(v || "").trim().length} of ${V.description_max} characters`; };
+  setCount(F.description);
+  parts.push(h("div", { class: "card" }, h("h2", {}, "Firearm (same for every suppressor)"),
+    h("div", { class: "row2" }, txt(F, "model", "model", "Model", { ph: "N/A" }), txt(F, "overall_length", "overall_length", "Default overall length (inches)")),
+    txt(F, "description", "description", "Description (the eForms description box)", { area: true, oninput: setCount }), count));
+  parts.push(h("div", { class: "card" }, h("h2", {}, "Files"),
+    filePick(F, "files.eft", "files.eft", "Fingerprint file (.eft)", "eft"),
+    filePick(F, "files.photo", "files.photo", "Photo of you (eForms requires it; JPG or PNG)", "photo"),
+    trust ? filePick(F, "files.trust_document", "files.trust_document", "Trust document (PDF)", "pdf") : null,
+    h("h3", { style: "margin:18px 0 6px" }, "Supporting documents"),
+    h("p", { class: "muted small" }, "Uploaded with each firearm (e.g. photos of the tools or materials you'll use). Optional."),
+    F.docs.map((d, i) => h("div", { class: "doc" }, h("span", {}, (d.ok === false ? "✖ " : "") + d.name),
+      txt(d, "description", "docs." + i, null, { ph: "Short description, e.g. 3D PRINTER" }),
+      h("button", { onclick: () => { F.docs.splice(i, 1); drawSettings(); } }, "Remove"))),
+    (() => { const tmp = {}; return filePick(tmp, "f", "docs.new", null, "any", { button: "+ Add a document", after: d => { F.docs.push({ token: d.token, name: d.name, description: "" }); drawSettings(); } }); })()));
+  if (trust) parts.push(othersCard());
+  const msg = h("div");
+  parts.push(h("div", { class: "savebar" }, h("button", { class: "gold big", onclick: () => saveSettings(welcome, msg) }, "Save settings"),
+    h("button", { class: "big", onclick: home }, "Cancel"), msg));
+  show(h("h1", {}, V.first ? "Set up the helper" : "Settings"),
+       h("p", { class: "sub" }, "Saved on this computer only. Nothing changes until you click Save."), ...parts);
+}
+function othersCard() {
+  const list = F.others.map((o, i) => o._edit ? personEditor(o, i) : h("div", { class: "person" },
+    h("div", {}, h("b", {}, `${o.first_name} ${o.last_name}`.trim() || "(new person)"), h("span", { class: "muted" }, ` · ${o.title || ""}`),
+      REG_ERR(i) ? h("span", { class: "t-bad" }, "  ✖ needs fixing") : null),
+    h("div", {}, h("button", { onclick: () => { o._edit = true; drawSettings(); } }, "Edit"), " ",
+      h("button", { onclick: () => { if (confirm("Remove this responsible person?")) { F.others.splice(i, 1); drawSettings(); } } }, "Remove"))));
+  return h("div", { class: "card" }, h("h2", {}, "Other responsible persons in the trust"),
+    h("p", { class: "muted" }, "Everyone else the trust names as a responsible person (e.g. a co-trustee) goes on each Form 1 too, with their own 5320.23, photo and fingerprints. You are responsible person 1."),
+    list, h("button", { onclick: () => { F.others.push({ title: "Trustee", sex: "Male", race: [], born_us: true, _edit: true, _new: true }); drawSettings(); } }, "+ Add a responsible person"));
+}
+let LAST_ERR = {};
+function REG_ERR(i) { return Object.keys(LAST_ERR).some(k => k.startsWith(`others.${i}.`)); }
+function personEditor(o, i) {
+  const pre = `others.${i}.`;
+  return h("div", { class: "person edit" }, h("h3", {}, `Responsible person ${i + 2}`),
+    h("p", { class: "muted small" }, "They make and sign their OWN 5320.23 with the generator: Form 1, their details, the CLEO where THEY live, serial TEMPLATE, caliber 00. Each suppressor's serial, caliber and filing date are stamped on it: make sure they agree to that."),
+    filePick(o, "template", pre + "template", "Their signed 5320.23 (ATF copy, PDF)", "pdf", { after: async d => {
+      try { const r = await api("/api/template-read", { token: d.token, person: true }); Object.entries(r.fields).forEach(([k, v]) => o[k] = v); drawSettings(); } catch (e) {} } }),
+    h("div", { class: "row2" }, txt(o, "title", pre + "title", "Title in the trust"), sel(o, "suffix", pre + "suffix", "Suffix", V.suffixes, { blank: "(none)" })),
+    h("div", { class: "row2" }, txt(o, "first_name", pre + "first_name", "First name"), txt(o, "middle_name", pre + "middle_name", "Middle name or initial (optional)")),
+    h("div", { class: "row2" }, txt(o, "last_name", pre + "last_name", "Last name"), txt(o, "email", pre + "email", "Email (optional)")),
+    h("div", { class: "row2" }, txt(o, "dob", pre + "dob", "Date of birth", { ph: "MM/DD/YYYY" }), sel(o, "sex", pre + "sex", "Sex", ["Male", "Female"])),
+    raceBoxes(o, pre + "race"), birthplace(o, pre),
+    h("div", { class: "row2" }, txt(o, "street", pre + "street", "Home street address"), txt(o, "zip", pre + "zip", "ZIP")),
+    h("div", { class: "row2" }, txt(o, "city", pre + "city", "City"), sel(o, "state", pre + "state", "State of residence", V.states, { blank: "Pick a state" })),
+    filePick(o, "eft", pre + "eft", "Their fingerprint file (.eft)", "eft"),
+    filePick(o, "photo", pre + "photo", "Their photo (JPG or PNG)", "photo"),
+    h("button", { onclick: () => { o._edit = false; drawSettings(); } }, "Done with this person"));
+}
+async function saveSettings(welcome, msg) {
+  msg.replaceChildren(h("span", { class: "muted" }, "Saving…"));
+  const body = { form: F };
+  if (welcome) { body.accept = welcome.accept; body.rarebreed = welcome.rarebreed; }
+  const r = await fetch("/api/settings", { method: "POST", headers: { "X-Key": KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  let d = {}; try { d = await r.json(); } catch (e) {}
+  if (!r.ok) {
+    LAST_ERR = d.fields || {};
+    if (d.fields) {  // open any person with a problem, redraw, then mark each box
+      F.others.forEach((o, i) => { if (REG_ERR(i)) o._edit = true; });
+      drawSettings();
+      let firstBad = null;
+      for (const [k, m] of Object.entries(d.fields)) {
+        const reg = REG[k]; if (!reg) continue;
+        reg.err.textContent = m; reg.err.classList.remove("hide"); reg.w.classList.add("bad"); firstBad = firstBad || reg.w;
+      }
+      const bar = document.querySelector(".savebar");
+      bar.append(h("div", { class: "err" }, `✖ ${Object.keys(d.fields).length} thing(s) to fix (marked in red). Nothing was saved.`));
+      if (firstBad) firstBad.scrollIntoView({ behavior: "smooth", block: "center" });
+    } else msg.replaceChildren(h("div", { class: "err" }, "✖ " + (d.error || "Not saved")));
+    return;
+  }
+  LAST_ERR = {};
+  if (d.shame) return show(h("div", { class: "card", style: "text-align:center;padding:60px" }, h("h1", { style: "color:#b91c1c;font-size:64px" }, "SHAME"),
+    h("p", { class: "muted" }, "Setup not completed. Nothing was saved.")));
+  show(h("h1", {}, "Settings saved"),
+    d.problems.length ? h("div", { class: "banner warn" }, h("b", {}, "Saved, but fix these before filing:"), h("ul", {}, d.problems.map(p => h("li", {}, p))))
+      : h("div", { class: "banner good" }, d.trust ? (d.people > 1 ? `✔ Settings saved, and all ${d.people} 5320.23 templates stamp correctly.`
+        : "✔ Settings saved, and your 5320.23 template stamps correctly.") : "✔ Settings saved."),
+    h("div", { class: "actions" }, h("button", { class: "primary big", onclick: home }, "Go to my Form 1s"),
+      d.problems.length ? h("button", { class: "big", onclick: settingsScreen }, "Back to Settings") : null));
+}
+document.getElementById("settingsBtn").addEventListener("click", () => {
+  if (screen === "progress" && job && job.running) return alert("Wait until the filing run is done.");
+  settingsScreen();
+});
+
 function beep() {
   try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain();
     o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.value = .08; o.start(); o.stop(a.currentTime + .25); } catch (e) {}

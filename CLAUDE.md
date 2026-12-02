@@ -51,6 +51,12 @@ rich + questionary. Built interactively 2026-10-08/09. Personal status for a giv
 `file_rows`, packets) in a thread; one run at a time; Quit and Ctrl-C wait for a run (eForms allows one session).
 Screenshot-safe like the menu (last 4 digits, no trust name). **Branding only in `gui.BRAND` + `brand/logo.png`**
 (gui.html names no one; a test checks), so an unbranded copy is one edit. Tests: `tests/test_gui.py` (fake portal).
+Stage 2 (2026-12-01): `src/gui_settings.py` = the setup wizard as one page (`view()` / `save(body)` / `read_template`).
+Files: the browser sends bytes, not paths: POST `/api/upload?kind=` (raw body, key ONLY in the X-Key header, 25 MB)
+-> staged in `out/gui-uploads/`, copied on Save into `data/files/` (settings point there; templates to forms/ as the
+menu names them), staging emptied. Save checks everything first (`FieldErrors` {field: message}, nothing written),
+updates trust.yaml in place (keys it doesn't show are kept), first run = disclaimer + the RareBreed question.
+Tests: `tests/test_gui_settings.py`, browser runs in `tests/test_gui_page.py`.
 
 ## Commands
 `./atf` with no arguments opens the menu. `./atf <command> ...` (= `.venv/bin/python src/atf.py <command> ...`) is the
