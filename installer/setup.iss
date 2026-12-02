@@ -31,6 +31,11 @@ Compression=lzma2
 SolidCompression=yes
 LicenseFile={#Src}\LICENSE
 CloseApplications=no
+; Inno Setup turns on Windows' RedirectionGuard by default and (before Inno Setup 7) its [Run] programs inherited it.
+; install.cmd's uv makes a folder junction for its private Python, and RedirectionGuard refuses to follow a junction
+; made by a normal (non-admin) user: "untrusted mount point (os error 448)" (Tanner's PC, Dec 1 2026). Off here so the
+; install runs like it does from a double-click.
+RedirectionGuard=no
 
 [Tasks]
 Name: "desktopicon"; Description: "Put a shortcut on the desktop"; GroupDescription: "Shortcuts:"

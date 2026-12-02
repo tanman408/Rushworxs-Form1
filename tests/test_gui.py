@@ -318,3 +318,35 @@ def test_cleo_packets(configured, app, monkeypatch):
     assert app("/api/cleo", {"serials": ["F1"]})[0] == 200
     events, result = _run_job(app, lambda q: "n")                               # don't open eForms for the Form 1 copies
     assert fetched == [] and result["packets"][0]["missing"]
+
+
+def test_second_start_brings_up_the_open_copy_instead_of_sharing_its_port(sandbox, monkeypatch):
+    """Dec 1 2026, Tanner's PC: Setup opened the helper, the Start menu opened it again, and Windows let both copies
+    listen on the same port: the browser's requests landed on either one and the page said 'from an earlier run'."""
+    opened = []
+    monkeypatch.setattr(gui.webbrowser, "open", opened.append)
+    first, link, stop = gui.start()
+    gui._save_link(link)
+    try:
+        assert gui.running_link() == link
+        gui.main()                                              # the second start
+        assert opened == [link]                                 # shows the one that's open; no second server
+        second, link2, _ = gui.start(port=first.server_address[1])
+        assert second.server_address[1] != first.server_address[1]   # never the same port
+        second.shutdown(); second.server_close()
+    finally:
+        first.shutdown(); first.server_close()
+    assert gui.running_link() is None                           # closed copy: a new start makes its own
+
+
+def test_old_tab_gets_a_page_not_raw_json(app):
+    from urllib.parse import urlparse
+    import urllib.request
+    import urllib.error
+    u = urlparse(app.link)
+    try:
+        urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f"http://{u.netloc}/?k=old-key", timeout=10)
+        assert False, "should be refused"
+    except urllib.error.HTTPError as e:
+        assert e.code == 403 and "text/html" in e.headers.get("Content-Type", "")
+        assert "before the helper was restarted" in e.read().decode()

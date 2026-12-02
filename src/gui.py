@@ -14,10 +14,13 @@ Branding lives only in BRAND below (and nowhere in gui.html), so an unbranded co
 """
 import hmac
 import json
+import os
 import secrets
+import socket
 import sys
 import threading
 import traceback
+import urllib.request
 import webbrowser
 from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -781,6 +784,9 @@ def make_handler(key, port_ref, stop):
             given = (parse_qs(url.query).get("k") or [""])[0] or self.headers.get("X-Key", "")
             if hmac.compare_digest(given.encode(), key.encode()):
                 return True
+            if url.path == "/":                         # an old tab or bookmark: a page, not raw JSON
+                return self._send(403, STALE_PAGE, "text/html; charset=utf-8",
+                                  [("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")])
             self._send(403, {"error": "This page is from an earlier run: close it and use the window the helper just opened."})
             return False
 
@@ -793,6 +799,8 @@ def make_handler(key, port_ref, stop):
                        "img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
                 return self._send(200, PAGE.read_text(encoding="utf-8"), "text/html; charset=utf-8",
                                   [("Content-Security-Policy", csp)])
+            if url.path == "/api/ping":                   # a second start asks if this copy is still open
+                return self._send(200, {"ok": True, "app": "form1-helper"})
             if url.path == "/api/state":
                 return self._send(200, state())
             if url.path == "/api/settings":
@@ -874,14 +882,72 @@ def _quit(stop):
     return {"ok": True}
 
 
+STALE_PAGE = """<!doctype html><meta charset="utf-8"><title>Rushworxs Form 1 Helper</title>
+<body style="font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:60px auto;padding:0 20px;color:#1b1d21">
+<h2>This tab is from before the helper was restarted</h2>
+<p>Close this tab. To open the helper, start <b>Rushworxs Form 1 Helper</b> again (Start menu, desktop, or the
+file in its folder): it opens a fresh tab, or brings back the one that's already running.</p></body>"""
+
+
+class _Server(ThreadingHTTPServer):
+    # Windows' SO_REUSEADDR lets a SECOND copy bind the same port, and the browser's requests then land on either
+    # copy: the one with the other key answers "earlier run" (Tanner's PC, Dec 1 2026). Never share the port.
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def _link_file():
+    return atf.OUT / "gui-link.txt"
+
+
+def running_link(timeout=1.5):
+    """The link of a copy of the helper that's already open for this folder, else None."""
+    try:
+        link = _link_file().read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    u = urlparse(link)
+    if u.scheme != "http" or u.hostname != "127.0.0.1" or "k=" not in u.query:
+        return None
+    req = urllib.request.Request(f"http://{u.netloc}/api/ping", headers={"X-Key": u.query.split("k=", 1)[1]})
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=timeout) as r:
+            return link if json.loads(r.read()).get("app") == "form1-helper" else None
+    except Exception:
+        return None
+
+
+def _save_link(link):
+    try:
+        atf.OUT.mkdir(parents=True, exist_ok=True)
+        f = _link_file()
+        f.write_text(link, encoding="utf-8")
+        if os.name != "nt":
+            os.chmod(f, 0o600)
+    except OSError:
+        pass
+
+
+def _forget_link(link):
+    try:
+        if _link_file().read_text(encoding="utf-8").strip() == link:
+            _link_file().unlink()
+    except OSError:
+        pass
+
+
 def start(port=PORT):
     """Serve on 127.0.0.1 in a background thread. Returns (server, link, stop_event)."""
     key, port_ref, stop = secrets.token_urlsafe(18), [0], threading.Event()
     handler = make_handler(key, port_ref, stop)
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", port), handler)
+        server = _Server(("127.0.0.1", port), handler)
     except OSError:  # taken (another copy open?): any free port
-        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        server = _Server(("127.0.0.1", 0), handler)
     server.daemon_threads = True
     port_ref[0] = server.server_address[1]
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -912,8 +978,15 @@ def _ensure_inventory():
 
 
 def main(open_browser=True):
+    already = running_link()
+    if already:                       # started twice: show the copy that's open (two copies = two eForms sessions)
+        print(f"{BRAND['name']} is already open. Bringing it up in your browser:\n  {already}")
+        if open_browser:
+            webbrowser.open(already)
+        return
     checking = prepare_engine()
     server, link, stop = start()
+    _save_link(link)
     print(f"{BRAND['name']} v{atf.__version__} is open in your browser.\n"
           f"If it didn't open, paste this link into your browser:\n  {link}\n"
           "Leave this window open while you use it. Quit on the page (or close this window) when you're done.")
@@ -934,6 +1007,7 @@ def main(open_browser=True):
             except KeyboardInterrupt:
                 break
     finally:
+        _forget_link(link)
         server.shutdown()
 
 

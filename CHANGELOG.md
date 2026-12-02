@@ -7,6 +7,17 @@ To update: from the next version on, the menu offers **⬆ Update to version …
 Git, `git pull` in the folder, then run `./install.sh` (Windows: `.\install.cmd`) again in case the requirements
 changed. Without Git, download the new release's ZIP and copy your `data`, `forms` and `out` folders into the new copy.
 
+## 1.8.1 (2026-12-01)
+
+### Fixed
+- **Windows installer on a normal (non-admin) Windows account:** it couldn't get its own Python ("untrusted mount
+  point (os error 448)") and fell back to a Python already on the computer, or stopped if there wasn't one. The
+  installer no longer turns on the Windows protection that blocked it. A new automatic test installs it as a normal
+  user on every change.
+- **"This page is from an earlier run"** after starting the helper twice (for example once at the end of Setup and
+  again from the Start menu): on Windows both copies could share one address and answer each other's page. Starting
+  it again now brings up the copy that's already open, and an old tab shows a short note instead of an error.
+
 ## 1.8.0 (2026-12-01): Rushworxs Form 1 Helper
 
 The first release from [Rushworxs](https://rushworxs.com), based on SK360's eforms-form1 1.7.1 (MIT). Updating from

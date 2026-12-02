@@ -157,6 +157,44 @@ jobs:
           subprocess.check_call([py, "-c", "import yaml, fitz, playwright"])
           assert not os.path.exists(os.path.join(dest, ".uv", "python")), "a private Python appeared"
 
+  installer:
+    # The Windows Setup.exe, installed by a NORMAL (non-admin) Windows user, as people do. GitHub's own account is an
+    # admin, and that hid a failure: Setup's RedirectionGuard made uv's Python junction "untrusted" (os error 448)
+    # for normal users, so the private Python was never made (Dec 1 2026).
+    name: installer (Windows, normal user)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Setup.exe from this commit
+        shell: pwsh
+        run: |
+          git archive --format=zip --prefix="Rushworxs Form 1 Helper/" -o pkg.zip HEAD
+          Expand-Archive pkg.zip -DestinationPath pkg
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; if ($LASTEXITCODE -ne 0) { exit 1 } }
+          & $iscc /Q /DAppVersion=0.0.0 "/DSrc=$PWD\pkg\Rushworxs Form 1 Helper" /O"$env:PUBLIC" installer\setup.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: A normal user installs it (no admin, no Python of their own)
+        shell: pwsh
+        run: |
+          $pw = ConvertTo-SecureString ("Rx-" + [guid]::NewGuid().ToString("N").Substring(0, 12) + "aA1!") -AsPlainText -Force
+          New-LocalUser -Name rxtester -Password $pw -PasswordNeverExpires | Out-Null
+          Set-Service seclogon -StartupType Manual; Start-Service seclogon
+          $cred = New-Object System.Management.Automation.PSCredential("rxtester", $pw)
+          $p = Start-Process -FilePath "$env:PUBLIC\Rushworxs-Form1-Setup.exe" -Credential $cred -LoadUserProfile -Wait -PassThru `
+               -WorkingDirectory $env:PUBLIC -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER'
+          "Setup exit code: $($p.ExitCode)"
+          $dir = "C:\Users\rxtester\AppData\Local\Programs\Rushworxs Form 1 Helper"
+          if (-not (Test-Path "$dir\.venv\Scripts\python.exe")) { Write-Error "no .venv: install.cmd didn't finish"; exit 1 }
+          $cfg = Get-Content "$dir\.venv\pyvenv.cfg" -Raw
+          $cfg
+          if ($cfg -notmatch [regex]::Escape("$dir\.uv\python")) { Write-Error "the .venv isn't on the helper's own Python (.uv)"; exit 1 }
+          $out = Start-Process -FilePath "$dir\.venv\Scripts\python.exe" -Credential $cred -LoadUserProfile -Wait -PassThru `
+                 -WorkingDirectory $dir -ArgumentList '-c','"import yaml, fitz, playwright"'
+          if ($out.ExitCode -ne 0) { Write-Error "packages don't import for the user"; exit 1 }
+          "ok: installed for a normal user with its own Python 3.13"
+
   server:
     # The optional inventory server (server/): its tests (API, database rules, its page in Chromium and WebKit) and
     # the Docker image.
