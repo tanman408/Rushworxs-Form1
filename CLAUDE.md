@@ -60,6 +60,13 @@ Tests: `tests/test_gui_settings.py`, browser runs in `tests/test_gui_page.py`.
 Stage 3 (2026-12-01): `gui.approvals_run(job)` = ui.approvals_flow (Job kind "approvals"; a `report` event, its two
 questions via `job.ask` "[Y/n]" = Yes/No buttons), `gui.resolve` (/api/resolve), `gui.add_nfa` (/api/add-nfa, the
 markings photo kept in data/files). `Job._launch(kind, target)`: one eForms run at a time, whatever the kind.
+Stage 4 (2026-12-01): jobs `practice` (`practice_run`, submit=False), `cleo` (`cleo_run` = cleo_packets_flow), `update`
+(`update_run`; the page then offers Close the helper), all through `Job._guarded`; re-file = the File flow with
+`force` (one filed/disapproved row, `refile_ok` tick required); `/api/row` (row page), `/api/edit` + `/api/remove`
+(queued only), `/api/builds` (no date, ever), `/api/build-finder`, `/api/open-approved`, `/api/export`. Page: rows
+open `rowScreen`, More… tiles. `later(fn, ms)` in gui.html = a delayed refresh that only runs if no screen change
+happened since (a stale one once pulled the user back to the previous item). Menu-only still: preview, re-date,
+CLEO copy settings, backups, inventory server, phone page, capture.
 
 ## Commands
 `./atf` with no arguments opens the menu. `./atf <command> ...` (= `.venv/bin/python src/atf.py <command> ...`) is the

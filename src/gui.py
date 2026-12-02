@@ -19,7 +19,7 @@ import sys
 import threading
 import traceback
 import webbrowser
-from datetime import date
+from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
@@ -158,10 +158,16 @@ def preview_serials(body):
 
 
 # ---------- Filing ----------
-def _picked(serials):
-    """Row indices for these serials, queued ones only, in inventory order."""
+def _picked(serials, force=False):
+    """Row indices for these serials, queued ones only, in inventory order. force (Re-file): one filed or disapproved
+    row, on purpose (never a pending one: that needs Resolve)."""
     rows = atf.load_rows()
     want = {str(s).upper() for s in serials}
+    if force:
+        idx = [i for i, r in enumerate(rows) if r["serial_number"].upper() in want and r["status"] in ("filed", "disapproved")]
+        if len(idx) != 1:
+            raise Refused("Re-file one filed or disapproved Form 1 at a time")
+        return rows, idx
     idx = [i for i, r in enumerate(rows) if r["serial_number"].upper() in want and r["status"] not in atf.SKIP]
     if not idx:
         raise Refused("Pick at least one queued item to file")
@@ -173,7 +179,7 @@ def prepare(body):
     probs = atf.settings_problems()
     if probs:
         return {"blocked": "Fix these in Settings first", "problems": probs}
-    rows, idx = _picked(body.get("serials") or [])
+    rows, idx = _picked(body.get("serials") or [], bool(body.get("force")))
     nfa_probs = [p for i in idx for p in atf.nfa_row_problems(rows[i])]
     if nfa_probs:
         return {"blocked": "Not ready to file", "problems": nfa_probs}
@@ -193,6 +199,7 @@ def prepare(body):
     if not individual:  # how many CLEO copies per form would be made (templates present), without stamping anything
         cleo_made = sum(1 for p in [None] + others if atf.cleo_template(p).exists())
     return {"serials": [rows[i]["serial_number"] for i in idx], "items": items, "individual": individual,
+            "force": bool(body.get("force")), "refile_status": rows[idx[0]]["status"] if body.get("force") else "",
             "others": [p.get("title", "") for p in others],
             "ssn_whose": "your SSN" if not others else "the SSNs (yours and each other responsible person's)",
             "cleo": ui._cleo_line(individual, cleo_made).strip(),
@@ -272,7 +279,9 @@ class Job:
         prep = prepare(body)
         if prep.get("blocked"):
             raise Refused(prep["blocked"] + ": " + "; ".join(prep["problems"]))
-        return self._launch("file", lambda: self._run(prep["serials"], bool(body.get("ssn"))))
+        if prep["force"] and body.get("refile_ok") is not True:
+            raise Refused("Tick that you understand re-filing makes a new application")
+        return self._launch("file", lambda: self._run(prep["serials"], bool(body.get("ssn")), prep["force"]))
 
     def _launch(self, kind, target):
         with self.lock:
@@ -283,15 +292,11 @@ class Job:
         threading.Thread(target=target, daemon=True).start()
         return {"id": self.id}
 
-    def start_approvals(self, body):
-        if not (atf.DATA / "trust.yaml").exists():
-            raise Refused("Set up your details first (Settings)")
-        return self._launch("approvals", self._approvals)
-
-    def _approvals(self):
-        result = {"lines": [], "alerts": []}
+    def _guarded(self, fn):
+        """Run fn() as the job, with the same error handling as the others; its return value is the result."""
+        result = {}
         try:
-            result = approvals_run(self)
+            result = fn() or {}
         except Refused as e:
             self.add("error", str(e))
         except SystemExit as e:
@@ -306,10 +311,44 @@ class Job:
             with self.lock:
                 self.result, self.running, self.question = result, False, None
 
-    def _run(self, serials, ssn):
+    def start_practice(self, body):
+        if atf.settings_problems():
+            raise Refused("Fix your Settings first")
+        rows = atf.load_rows()
+        serial = str(body.get("serial") or "")
+        idx = [i for i, r in enumerate(rows) if r["serial_number"].upper() == serial.upper() and r["status"] not in atf.SKIP]
+        if not idx:
+            raise Refused("Pick a queued item to practice with")
+        if body.get("go") is not True:
+            raise Refused("Click Open the browser to start")
+        return self._launch("practice", lambda: self._guarded(lambda: practice_run(self, idx[0])))
+
+    def start_cleo(self, body):
+        serials = [str(x) for x in body.get("serials") or []]
+        if not serials:
+            raise Refused("Pick at least one")
+        return self._launch("cleo", lambda: self._guarded(lambda: cleo_run(self, serials)))
+
+    def start_update(self, body):
+        if not update.available():
+            raise Refused("No newer version to install")
+        probs = update.blockers()
+        if probs:
+            raise Refused("Not now: " + "; ".join(probs))
+        return self._launch("update", lambda: self._guarded(lambda: update_run(self)))
+
+    def start_approvals(self, body):
+        if not (atf.DATA / "trust.yaml").exists():
+            raise Refused("Set up your details first (Settings)")
+        return self._launch("approvals", self._approvals)
+
+    def _approvals(self):
+        self._guarded(lambda: approvals_run(self))
+
+    def _run(self, serials, ssn, force=False):
         before, indices = {}, []
         try:
-            rows, indices = _picked(serials)
+            rows, indices = _picked(serials, force)
             settings = _settings()
             individual = atf.applicant_type(settings) == "individual"
             today = date.today().strftime("%m/%d/%Y")
@@ -327,8 +366,8 @@ class Job:
                         if probs:
                             who = f" (responsible person {n})" if n > 1 else ""
                             self.add("warn", f"CLEO copy{who} for {rows[i]['serial_number']}: {'; '.join(probs)}")
-            before = {rows[i]["serial_number"]: rows[i]["status"] for i in indices}
-            opts = SimpleNamespace(dry=False, submit=True, auto_affirm=True, skip_ssn=not ssn, capture=False, force=False, cleo=True)
+            before = {rows[i]["serial_number"]: (rows[i]["status"], rows[i]["application_number"]) for i in indices}
+            opts = SimpleNamespace(dry=False, submit=True, auto_affirm=True, skip_ssn=not ssn, capture=False, force=force, cleo=True)
             atf.file_rows(rows, indices, opts)
         except Refused as e:
             self.add("error", str(e))
@@ -349,26 +388,33 @@ class Job:
         except Exception:
             after = []
         mine = [r for r in after if r["serial_number"] in before]
-        filed = [r["serial_number"] for r in mine if r["status"] == "filed" and before[r["serial_number"]] != "filed"]
+        filed = [r["serial_number"] for r in mine if r["status"] == "filed"
+                 and (before[r["serial_number"]][0] != "filed" or before[r["serial_number"]][1] != r["application_number"])]
         result = {"rows": [_row_out(r) for r in mine], "filed": filed, "packets": [], "packet_note": ""}
         if filed:
             if atf.cleo_packet_after_batch():
                 try:
-                    for n, path, apps, missing in atf.cleo_packets(filed):
-                        key = secrets.token_hex(4) if path else ""
-                        if path:
-                            self.openable[key] = Path(path)
-                        result["packets"].append({"whose": "your CLEO" if n == 1 else f"responsible person {n}'s CLEO (they mail it)",
-                                                  "apps": apps, "missing": list(missing or []), "open": key})
+                    result["packets"] = self.packets(filed)
                 except Exception as e:
                     result["packet_note"] = (f"The CLEO packet couldn't be made ({str(e).splitlines()[0]}): "
-                                             "Advanced > Make CLEO packets in the menu version.")
+                                             "use More > Make CLEO packets.")
             else:
                 waiting = len(atf.cleo_unpacked(after))
                 result["packet_note"] = (f"CLEO copies saved for later. {waiting} filed form{'s' if waiting != 1 else ''} "
                                          "in no CLEO packet yet: Advanced > Make CLEO packets makes one for all of them.")
         with self.lock:
             self.result, self.running, self.question = result, False, None
+
+    def packets(self, serials):
+        """Build the CLEO packets for these serials; each can be opened from the page (only files made here)."""
+        out = []
+        for n, path, apps, missing in atf.cleo_packets(serials):
+            key = secrets.token_hex(4) if path else ""
+            if path:
+                self.openable[key] = Path(path)
+            out.append({"whose": "your CLEO" if n == 1 else f"responsible person {n}'s CLEO (they mail it)",
+                        "apps": apps, "missing": list(missing or []), "open": key})
+        return out
 
     def open_file(self, key):
         path = self.openable.get(str(key))
@@ -527,6 +573,185 @@ def add_nfa(body):
     return {"added": row["serial_number"], "kind": atf.nfa_short(kind)}
 
 
+def practice_run(job, i):
+    """Advanced > Practice run: fill one queued row in eForms and stop before signing. Nothing is submitted."""
+    rows = atf.load_rows()
+    if atf.applicant_type(_settings()) == "trust":
+        today = date.today().strftime("%m/%d/%Y")
+        for n, (dest, missing) in enumerate(atf.stamp_all(rows[i], today), 1):
+            probs = missing + atf._check_5320(dest, rows[i], today)
+            if probs:
+                raise Refused(f"5320.23 for {rows[i]['serial_number']}: {', '.join(probs)}")
+        job.add("ok", "5320.23s made for the practice run")
+    atf.file_rows(rows, [i], SimpleNamespace(dry=False, submit=False, auto_affirm=True, skip_ssn=True, capture=False))
+    return {"lines": [f"Practice run done: {rows[i]['serial_number']} was filled in eForms and NOT submitted. It's still "
+                      "queued. The draft stays on your eForms dashboard (delete it there, or eForms deletes it after 90 days)."]}
+
+
+def cleo_list():
+    """Filed / pending Form 1s for Make CLEO packets, with which are in a packet already and which to tick."""
+    rows = atf.load_rows()
+    filed = [r for r in rows if r["status"] in ("filed", "pending")]
+    waiting = {r["serial_number"] for r in atf.cleo_unpacked(rows)}
+    dates = [r["filed_date"] for r in filed if r["filed_date"]]
+    last = max(dates, key=lambda d: datetime.strptime(d, "%m/%d/%Y"), default="")
+    return {"rows": [{"serial": r["serial_number"], "caliber": r["caliber"], "filed": r["filed_date"],
+                      "packed": r["serial_number"] not in waiting,
+                      "pick": (r["serial_number"] in waiting) if waiting else r["filed_date"] == last,
+                      "kind": atf.nfa_short(r["type"].upper()) if atf.is_nfa_row(r) else ""} for r in filed]}
+
+
+def cleo_run(job, serials):
+    """Advanced > Make CLEO packets (ui.cleo_packets_flow) as a job."""
+    rows = [r for r in atf.load_rows() if r["serial_number"] in serials and r["status"] in ("filed", "pending")]
+    if not rows:
+        raise Refused("None of those is filed and waiting at ATF")
+    for r in rows:
+        if r["filed_date"]:
+            for n, _, probs in atf.stamp_cleo_all(r, r["filed_date"]):
+                if probs:
+                    job.add("warn", f"CLEO copy ({'you' if n == 1 else f'responsible person {n}'}) for {r['serial_number']}: {'; '.join(probs)}")
+    need = {r["serial_number"]: r["filed_date"] for r in rows if not atf._form1_cleo_path(r["serial_number"]).is_file()}
+    if need:
+        job.add("info", f"The Form 1 CLEO copy of {len(need)} isn't saved yet: it comes from eForms (read-only; the form must still be in process).")
+        if _yes(job, "Open the browser to get them?"):
+            got, probs = atf.fetch_cleo_form1s(need)
+            for p in probs:
+                job.add("warn", p)
+    return {"packets": job.packets([r["serial_number"] for r in rows])}
+
+
+def update_run(job):
+    rel = update.available()
+    job.add("section", name=f"Updating to {rel['version']}")
+    res = update.apply(rel, say=lambda text: job.add("info", text))
+    lines = [f"Updated to {res['version']}." + (" Python packages and Chromium were updated too." if res["packages"] else ""),
+             "Close this page and the black helper window, then open the helper again to use the new version."]
+    if res["server_api"]:
+        lines.append("Your inventory server needs this update too (see server/README.md); until it has it, this helper can't use it.")
+    return {"lines": lines, "restart": True}
+
+
+def edit_queued(body):
+    """Change one thing about a QUEUED row (filed/approved rows are the record of what was submitted: locked)."""
+    serial = str(body.get("serial") or "")
+    rows = atf.load_rows()
+    r = next((x for x in rows if x["serial_number"].upper() == serial.upper()), None)
+    if r is None or r["status"] != "":
+        raise Refused("Only queued items can be changed")
+    nfa = atf.is_nfa_row(r)
+    allowed = ["serial_number", "caliber", "overall_length"] + (
+        ["mfr_name", "mfr_address", "mfr_country", "model", "barrel_length", "description"] if nfa else [])
+    changes, errors = {}, {}
+    for k in allowed:
+        if k not in body:
+            continue
+        v = str(body.get(k) or "").strip()
+        if v == (r.get(k) or ""):
+            continue
+        if k == "serial_number":
+            if not v:
+                errors[k] = "Enter a serial number"
+            elif v.upper() in {x["serial_number"].upper() for x in rows if x is not r}:
+                errors[k] = "That serial is already in the list"
+        elif k == "caliber":
+            chk = ui._one_caliber(v) if nfa else (bool(v) or "Enter a caliber")
+            if chk is not True:
+                errors[k] = chk
+        elif k in ("overall_length", "barrel_length"):
+            if ui._inches(v) is not True:
+                errors[k] = "A number of inches, e.g. 12 or 6.5"
+        elif k == "description":
+            if len(v) > 120:
+                errors[k] = "120 characters max"
+        elif not v:
+            errors[k] = "Required"
+        changes[k] = v.upper() if nfa and k in ("mfr_name", "mfr_address", "mfr_country", "model", "description") else v
+    if errors:
+        raise gui_settings.FieldErrors(errors)
+    if not changes:
+        return {"msg": "Nothing changed"}
+    probs = atf.nfa_row_problems(dict(r, **changes)) if nfa else []
+    if probs:
+        raise Refused("; ".join(probs))
+    atf.edit_queued(r["serial_number"], changes, r.get("version"))
+    return {"msg": f"Updated {changes.get('serial_number', r['serial_number'])}"}
+
+
+def remove_queued(body):
+    serial = str(body.get("serial") or "")
+    r = next((x for x in atf.load_rows() if x["serial_number"].upper() == serial.upper()), None)
+    if r is None or r["status"] != "":
+        raise Refused("Only queued items can be removed")
+    atf.remove_queued(r["serial_number"], r.get("version"))
+    return {"msg": f"Removed {r['serial_number']}"}
+
+
+def row_detail(body):
+    """Everything about one row for its page (application numbers last 4, as everywhere on screen)."""
+    serial = str(body.get("serial") or "")
+    r = next((x for x in atf.load_rows() if x["serial_number"].upper() == serial.upper()), None)
+    if r is None:
+        raise Refused("Not in your inventory")
+    out = _row_out(r)
+    out.update({"design": r["design"], "conditions_text": r["conditions"], "eform": ui.short(r["eform_id"]),
+                "pdf": r["status"] == "approved" and atf.approved_pdf_for(r) is not None,
+                "nfa": {k: r.get(k, "") for k in ("type", "mfr_name", "mfr_address", "mfr_country", "model", "barrel_length",
+                                                  "description", "unit")} if atf.is_nfa_row(r) else None})
+    return out
+
+
+def open_approved(body):
+    serial = str(body.get("serial") or "")
+    r = next((x for x in atf.load_rows() + atf.load_sbrs() if x["serial_number"].upper() == serial.upper()), None)
+    path = atf.approved_pdf_for(r) if r else None
+    if path is None:
+        raise Refused(f"No saved approval PDF for {serial} yet: run Check approvals")
+    ui.open_file(path)
+    return {"ok": True}
+
+
+def export_excel(body):
+    path = atf.export_inventory()
+    ui.open_file(path)
+    return {"msg": f"Saved {Path(path).name} in the out folder and opened it"}
+
+
+def builds(body):
+    """Mark approved suppressors built (with what each is) or clear one. No date is kept anywhere (the author's rule)."""
+    if body.get("clear"):
+        atf.clear_build(str(body["clear"]))
+        return {"msg": f"{body['clear']} is no longer marked built"}
+    designs = {str(k): str(v or "").strip()[:200] for k, v in (body.get("designs") or {}).items()}
+    if not designs:
+        raise Refused("Pick at least one")
+    try:
+        atf.record_builds(designs)
+    except ValueError as e:
+        raise Refused(str(e))
+    return {"msg": f"Recorded {len(designs)} as built"}
+
+
+def build_finder(body):
+    """Which serial to use for a build: approved, not built, same caliber, approved length >= the build's."""
+    rows = atf.load_rows()
+    cals = {}
+    for r in sorted(rows, key=lambda r: atf.serial_key(r["serial_number"])):
+        if r["caliber"] and not atf.is_nfa_row(r):
+            cals.setdefault(atf.caliber_key(r["caliber"]), r["caliber"])
+    out = {"calibers": [{"caliber": c, "free": len(atf.available_for_build(rows, c, 0))} for c in cals.values()]}
+    cal, length = body.get("caliber"), str(body.get("length") or "").strip()
+    if cal and length:
+        if ui._inches(length) is not True:
+            raise Refused("Length: a number of inches")
+        fits = atf.available_for_build(rows, cal, float(length))
+        out["fits"] = [{"serial": r["serial_number"], "length": r["overall_length"], "approved": r["approved_date"],
+                        "conditions": r["conditions"]} for r in fits]
+        out["unknown"] = [r["serial_number"] for r in rows if r["status"] == "approved" and not atf.is_built(r)
+                          and not r["overall_length"] and atf.caliber_key(r["caliber"]) == atf.caliber_key(cal)]
+    return out
+
+
 JOB = Job()
 
 
@@ -601,7 +826,11 @@ def make_handler(key, port_ref, stop):
                       "/api/template-read": lambda b: gui_settings.read_template(b.get("token"), bool(b.get("person"))),
                       "/api/add": add_suppressors, "/api/preview": preview_serials, "/api/prepare": prepare,
                       "/api/file": JOB.start, "/api/approvals": JOB.start_approvals, "/api/resolve": resolve,
-                      "/api/add-nfa": add_nfa, "/api/answer": lambda b: (JOB.answer(b.get("id"), b.get("text")), {"ok": True})[1],
+                      "/api/add-nfa": add_nfa, "/api/practice": JOB.start_practice, "/api/cleo": JOB.start_cleo,
+                      "/api/cleo-list": lambda b: cleo_list(), "/api/update": JOB.start_update,
+                      "/api/edit": edit_queued, "/api/remove": remove_queued, "/api/row": row_detail,
+                      "/api/open-approved": open_approved, "/api/export": export_excel, "/api/builds": builds,
+                      "/api/build-finder": build_finder, "/api/answer": lambda b: (JOB.answer(b.get("id"), b.get("text")), {"ok": True})[1],
                       "/api/open": lambda b: JOB.open_file(b.get("key")), "/api/quit": lambda b: _quit(stop)}
             fn = routes.get(url.path)
             if fn is None:

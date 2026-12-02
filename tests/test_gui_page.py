@@ -145,3 +145,39 @@ def test_check_approvals_screen(configured, app, dashboard):
             pg.screenshot(path=f"{shots}/approvals_done.png", full_page=True)
         b.close()
     assert errs == [] and len(atf.load_rows()) == 4
+
+
+def test_stage4_screens(configured, app, monkeypatch):
+    import os
+    from playwright.sync_api import sync_playwright
+    from conftest import queue
+    queue(("A1", "9", "approved", "123456781"), ("Q1", "22"), ("D1", "9", "disapproved"))
+    rows = atf.load_rows(); rows[0]["overall_length"] = "8"; atf.save_rows(rows)
+    shots = os.environ.get("GUI_SHOTS")
+    with sync_playwright() as pw:
+        b, pg = _page(pw)
+        errs = []
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.click("tr:has-text('Q1')"); pg.wait_for_selector("text=Change it")
+        pg.fill(".fld:has-text('Caliber') input", "45"); pg.click("text=Save changes"); pg.wait_for_selector("text=Updated Q1")
+        pg.click("button:text-is('Back')"); pg.wait_for_selector("text=Your Form 1s")      # quickly: before the refresh
+        pg.click("tr:has-text('D1')"); pg.wait_for_selector("text=Disapproved by ATF")
+        pg.click("text=Re-file it…"); pg.wait_for_selector("text=Re-filing:")
+        assert pg.is_disabled("text=Open the browser and file")
+        pg.check(".check:has-text('I affirm') input")
+        assert pg.is_disabled("text=Open the browser and file")                  # still needs the re-file tick
+        pg.check(".check:has-text('Re-filing') input")
+        assert pg.is_enabled("text=Open the browser and file")
+        pg.click("button:text-is('Back')"); pg.wait_for_selector("text=Your Form 1s")
+        pg.click("text=More…"); pg.wait_for_selector("text=Make CLEO packets")
+        if shots:
+            pg.screenshot(path=f"{shots}/more.png")
+        pg.click("text=Which serial for a build?"); pg.fill(".fld:has-text('Overall length') input", "7")
+        pg.click("text=Find the serial"); pg.wait_for_selector("text=Use A1")
+        pg.click("text=Open A1 to mark it built"); pg.wait_for_selector("text=Mark it built")
+        pg.fill(".fld:has-text('Mark it built') input", "PCC Short"); pg.click("button:text-is('Mark built')")
+        pg.wait_for_selector("text=Recorded 1 as built")
+        b.close()
+    assert errs == []
+    r = {x["serial_number"]: x for x in atf.load_rows()}
+    assert r["Q1"]["caliber"] == "45" and atf.is_built(r["A1"]) and r["D1"]["status"] == "disapproved"

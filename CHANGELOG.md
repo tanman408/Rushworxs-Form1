@@ -24,6 +24,11 @@ changed. Without Git, download the new release's ZIP and copy your `data`, `form
   tables, and Yes/No buttons for recording forms filed by hand and adding approved ones you didn't have),
   **Resolve** for a pending Form 1 (It was filed + the application number, or It was NOT filed), and
   **+ SBR / SBS / AOW** (everything from the receiver's markings, with an optional photo of them).
+- **Window version, stage 4:** click any row in your list to open it: change or remove a queued one (or do a
+  **practice run** with it: filled in eForms, never submitted), open an approved one's PDF and mark it built, or
+  **re-file** a disapproved one (an extra tick for that; a filed one warns it makes a second application).
+  **More…**: Make CLEO packets, Practice run, Which serial for a build?, Mark builds, Export to Excel, Settings.
+  **Update now** on the home screen when a new version is out.
 
 ## 1.7.1 (2026-11-29)
 

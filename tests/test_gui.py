@@ -237,3 +237,82 @@ def test_add_an_sbr(configured, app):
     row = atf.load_rows()[0]
     assert atf.is_nfa_row(row) and row["mfr_name"] == "AERO PRECISION" and row["unit"] == "CALIBER" and atf.nfa_row_problems(row) == []
     assert app("/api/add-nfa", SBR)[1]["fields"] == {"serial_number": "That serial is already in your list"}
+
+
+# ---------- stage 4: practice run, re-file, CLEO packets, edit/remove, builds, export, update ----------
+def test_practice_run_submits_nothing(configured, app, portal):
+    queue(("S1", "9"))
+    state = portal([("S1", "9")])
+    assert app("/api/practice", {"serial": "S1"})[0] == 400                     # needs the button press
+    assert app("/api/practice", {"serial": "S1", "go": True})[0] == 200
+    events, result = _run_job(app)
+    assert not [e for e in events if e["kind"] in ("banner", "done")]          # never reached Sign & Submit
+    assert atf.load_rows()[0]["status"] == "" and "NOT submitted" in result["lines"][0]
+    assert state["logged_out"] is True
+
+
+def test_refile_a_disapproved_one(configured, app, portal):
+    queue(("S1", "9", "disapproved"), ("S2", "9", "filed", "111111111"))
+    portal([("S1", "9")])
+    assert app("/api/prepare", {"serials": ["S1"]})[0] == 400                    # not queued: only with force
+    p = app("/api/prepare", {"serials": ["S1"], "force": True})[1]
+    assert p["force"] is True and p["refile_status"] == "disapproved"
+    assert app("/api/prepare", {"serials": ["S1", "S2"], "force": True})[0] == 400  # one at a time
+    assert app("/api/file", {"serials": ["S1"], "affirm": True, "force": True})[0] == 400   # the re-file tick
+    assert app("/api/file", {"serials": ["S1"], "affirm": True, "force": True, "refile_ok": True})[0] == 200
+    events, result = _run_job(app)
+    assert result["filed"] == ["S1"] and atf.load_rows()[0]["status"] == "filed"
+
+
+def test_edit_and_remove_queued(configured, app):
+    queue(("S1", "9"), ("S2", "22", "filed", "1"))
+    st, r = app("/api/edit", {"serial": "S1", "serial_number": "S2", "caliber": "", "overall_length": "x"})
+    assert st == 400 and set(r["fields"]) == {"serial_number", "caliber", "overall_length"}
+    assert app("/api/edit", {"serial": "S1", "serial_number": "S1A", "caliber": "45", "overall_length": "8"})[1]["msg"] == "Updated S1A"
+    r = atf.load_rows()[0]
+    assert (r["serial_number"], r["caliber"], r["overall_length"]) == ("S1A", "45", "8")
+    assert app("/api/edit", {"serial": "S2", "caliber": "45"})[0] == 400         # filed rows are locked
+    assert app("/api/remove", {"serial": "S2"})[0] == 400
+    assert app("/api/remove", {"serial": "S1A"})[1]["msg"] == "Removed S1A"
+    assert [x["serial_number"] for x in atf.load_rows()] == ["S2"]
+
+
+def test_row_detail_builds_and_finder(configured, app):
+    queue(("A1", "9", "approved", "123456789"), ("A2", "9", "approved", "2"))
+    rows = atf.load_rows()
+    rows[0]["overall_length"], rows[1]["overall_length"] = "7", "9"
+    atf.save_rows(rows)
+    d = app("/api/row", {"serial": "A1"})[1]
+    assert d["status"] == "approved" and d["app"] == "…6789" and d["pdf"] is False
+    assert app("/api/open-approved", {"serial": "A1"})[0] == 400               # no PDF saved yet
+    f = app("/api/build-finder", {"caliber": "9", "length": "8"})[1]
+    assert [x["serial"] for x in f["fits"]] == ["A2"]                           # a longer approval covers a shorter build
+    assert app("/api/builds", {"designs": {"A2": "PCC Short"}})[1]["msg"] == "Recorded 1 as built"
+    assert atf.is_built(atf.load_rows()[1]) and atf.load_rows()[1]["design"] == "PCC Short"
+    assert app("/api/build-finder", {"caliber": "9", "length": "8"})[1]["fits"] == []
+    app("/api/builds", {"clear": "A2"})
+    assert not atf.is_built(atf.load_rows()[1])
+    queue(("Q1", "9"))
+    assert app("/api/builds", {"designs": {"Q1": ""}})[0] == 400                 # only approved ones can be built
+
+
+def test_export_and_update(configured, app, monkeypatch):
+    queue(("S1", "9"))
+    opened = []
+    monkeypatch.setattr(gui.ui, "open_file", opened.append)
+    assert "opened it" in app("/api/export", {})[1]["msg"] and opened[0].suffix == ".xlsx"
+    assert app("/api/update", {})[0] == 400                                     # nothing newer
+
+
+def test_cleo_packets(configured, app, monkeypatch):
+    queue(("F1", "9", "filed", "1"), ("F2", "9", "filed", "2"))
+    rows = atf.load_rows()
+    rows[0]["filed_date"] = rows[1]["filed_date"] = "11/20/2026"
+    atf.save_rows(rows)
+    lst = app("/api/cleo-list", {})[1]["rows"]
+    assert [(r["serial"], r["pick"]) for r in lst] == [("F1", True), ("F2", True)]
+    fetched = []
+    monkeypatch.setattr(atf, "fetch_cleo_form1s", lambda need: fetched.append(need) or ({}, []))
+    assert app("/api/cleo", {"serials": ["F1"]})[0] == 200
+    events, result = _run_job(app, lambda q: "n")                               # don't open eForms for the Form 1 copies
+    assert fetched == [] and result["packets"][0]["missing"]

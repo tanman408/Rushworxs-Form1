@@ -86,6 +86,11 @@
   footer { text-align:center; color:var(--muted); font-size:13px; margin-top:30px; }
   footer a { color:var(--muted); }
   .hide { display:none; }
+  tr.click { cursor:pointer; } tr.click:hover td { background:#f9fafb; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:14px; }
+  .tile { text-align:left; padding:16px 18px; border-radius:12px; } .tile b { display:block; font-size:16px; margin-bottom:4px; }
+  .tile span { font-weight:400; color:var(--muted); font-size:13px; }
+  .danger { border-color:#fca5a5; color:var(--red); } .kv td:first-child { color:var(--muted); width:220px; }
   select, textarea { font:inherit; width:100%; max-width:360px; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; }
   textarea { max-width:100%; resize:vertical; }
   .fld.bad input[type=text], .fld.bad select, .fld.bad textarea { border-color:var(--red); background:#fff7f7; }
@@ -138,7 +143,9 @@ async function api(path, body) {
   if (!r.ok) throw new Error(data.error || ("Error " + r.status));
   return data;
 }
-function show(...nodes) { const m = document.getElementById("main"); m.replaceChildren(...nodes.flat().filter(n => n != null && n !== false), footer()); window.scrollTo(0, 0); }
+let NAV = 0;  // bumped on every screen change: a delayed refresh only runs if you are still on the same screen
+function later(fn, ms) { const at = NAV; setTimeout(() => { if (NAV === at) fn(); }, ms); }
+function show(...nodes) { NAV++; const m = document.getElementById("main"); m.replaceChildren(...nodes.flat().filter(n => n != null && n !== false), footer()); window.scrollTo(0, 0); }
 function footer() {
   if (!S) return h("span");
   const b = S.brand;
@@ -182,7 +189,8 @@ async function home() {
     "Fix why, then file again (menu version: Advanced > Re-file)."));
   if (S.server && !S.server.online) top.push(h("div", { class: "banner warn" }, "Your inventory server can't be reached: this is the last data seen" + (S.server.seen ? ` (${S.server.seen})` : "") + ", read-only."));
   for (const o of S.outbox) top.push(h("div", { class: "banner warn" }, `The filing result for ${o.serial} (#${o.number}) hasn't reached your server yet. It's kept here and sent again automatically.`));
-  if (S.update) top.push(h("div", { class: "banner info" }, `Version ${S.update} is out (you have ${S.version}). Update from the menu version for now.`));
+  if (S.update) top.push(h("div", { class: "banner info" }, `Version ${S.update} is out (you have ${S.version}). `,
+    h("button", { onclick: () => startJob("/api/update", {}) }, "Update now")));
 
   const chips = h("div", { class: "chips" },
     chip(c.suppressors, "suppressors"), chip(c.approved, "approved"), chip(c.in_progress, "in progress"), chip(c.queued, "queued"),
@@ -193,7 +201,8 @@ async function home() {
     h("button", { class: "gold big", onclick: pickScreen, disabled: !canFile },
       S.queued.length ? `File ${plural(S.queued.length, "queued item")}` : "Nothing queued to file"),
     h("button", { class: "big", onclick: approvalsScreen, disabled: !S.setup || (S.server && !S.server.online) }, "Check approvals"),
-    h("button", { class: "big", onclick: nfaScreen, disabled: S.server && !S.server.online }, "+ SBR / SBS / AOW"));
+    h("button", { class: "big", onclick: nfaScreen, disabled: S.server && !S.server.online }, "+ SBR / SBS / AOW"),
+    h("button", { class: "big", onclick: moreScreen }, "More…"));
   const waits = S.waits ? h("p", { class: "muted small" },
     `Filed → approved: median ${S.waits.median} days, average ${S.waits.average}` +
     (S.waits.shortest !== S.waits.longest ? ` (${S.waits.shortest}–${S.waits.longest})` : "") +
@@ -209,7 +218,7 @@ function inventoryCard() {
   const rows = S.rows.filter(want);
   const body = rows.length ? h("table", {},
     h("thead", {}, h("tr", {}, ["Serial", "Caliber", "Length", "Status", "Filed", "Approved", "Days", "Built", "App #"].map(t => h("th", {}, t)))),
-    h("tbody", {}, rows.map(r => h("tr", {},
+    h("tbody", {}, rows.map(r => h("tr", { class: "click", title: "Open", onclick: () => rowScreen(r.serial) },
       h("td", {}, h("b", {}, r.serial), r.kind ? h("span", { class: "pill kind" }, r.kind) : null),
       h("td", {}, r.caliber), h("td", {}, r.length ? r.length + '"' : ""), h("td", {}, pill(r.status)),
       h("td", {}, r.filed), h("td", {}, r.approved, r.conditions ? h("span", { class: "pill s-pending", title: "Approved with conditions" }, " conditions") : null),
@@ -297,21 +306,24 @@ function pickScreen() {
     return h("label", {}, box, h("b", {}, r.serial), r.kind ? h("span", { class: "pill kind" }, r.kind) : null,
              h("span", { class: "muted" }, `caliber ${r.caliber}` + (r.length ? `, ${r.length}"` : "")));
   }));
-  const next = h("button", { class: "gold big", onclick: confirmScreen }, "Next");
+  const next = h("button", { class: "gold big", onclick: () => confirmScreen(false) }, "Next");
   show(h("h1", {}, "File Form 1s"), h("p", { class: "sub" }, "Untick any you don't want to file now."),
        h("div", { class: "card" }, list), h("div", { class: "actions" }, next, h("button", { class: "big", onclick: home }, "Back")));
 }
-async function confirmScreen() {
+async function confirmScreen(force) {
+  force = force === true;
   let p;
-  try { p = await api("/api/prepare", { serials: [...picked] }); }
+  try { p = await api("/api/prepare", { serials: [...picked], force }); }
   catch (e) { return show(h("div", { class: "banner bad" }, e.message), h("button", { onclick: home }, "Back")); }
   if (p.blocked) return show(h("h1", {}, "File Form 1s"),
     h("div", { class: "banner bad" }, h("b", {}, p.blocked), h("ul", {}, p.problems.map(x => h("li", {}, x)))),
     h("button", { onclick: home }, "Back"));
   conf = p;
   const ssnNo = h("input", { type: "radio", name: "ssn", checked: true }), ssnYes = h("input", { type: "radio", name: "ssn" });
-  const affirm = h("input", { type: "checkbox", onchange: e => go.disabled = !e.target.checked });
-  const go = h("button", { class: "gold big", disabled: true, onclick: () => start(ssnYes.checked) }, "Open the browser and file");
+  const affirm = h("input", { type: "checkbox" });
+  const refile = p.force ? h("input", { type: "checkbox", onchange: () => go.disabled = !(affirm.checked && refile.checked) }) : null;
+  const go = h("button", { class: "gold big", disabled: true, onclick: () => start(ssnYes.checked, p.force) }, "Open the browser and file");
+  affirm.addEventListener("change", () => go.disabled = !(affirm.checked && (!refile || refile.checked)));
   const n = p.items.length;
   show(h("h1", {}, `File ${plural(n, "Form 1")}`), h("p", { class: "sub" }, "Check everything, then confirm."),
     h("div", { class: "card" },
@@ -332,10 +344,13 @@ async function confirmScreen() {
         (p.individual ? ", that my answers to questions 11.A–11.M are true today," : ",") +
         " and I authorize the helper to tick the certification and click Sign & Submit for each one, only after every " +
         "read-back check and the portal's validation pass. I still enter the emailed code and my PIN.")),
+      p.force ? h("label", { class: "check" }, refile, h("span", {}, h("b", {}, "Re-filing: "),
+        p.refile_status === "disapproved" ? "I fixed what ATF disapproved it for. This makes a NEW application; the form uses my settings as they are now."
+          : "It's already filed. This makes a SECOND application for the same serial.")) : null,
       h("div", { class: "actions" }, go, h("button", { class: "big", onclick: home }, "Back"))));
 }
-async function start(ssn) {
-  try { await api("/api/file", { serials: conf.serials, ssn, affirm: true }); }
+async function start(ssn, force) {
+  try { await api("/api/file", { serials: conf.serials, ssn, affirm: true, force: !!force, refile_ok: !!force }); }
   catch (e) { return show(h("div", { class: "banner bad" }, e.message), h("button", { onclick: home }, "Back")); }
   since = 0; job = { events: [] };
   progress(false);
@@ -396,13 +411,15 @@ function drawProgress(q) {
   if (!job.running) closePage("t-ok");
   const approvals = job.kind === "approvals";
   const rep = (ev.find(e => e.kind === "report") || {}).report;
-  out.push(h("h1", {}, job.running ? (approvals ? "Checking approvals…" : "Filing…") : "Done"),
-    h("p", { class: "sub" }, job.running ? "Keep this page and the black helper window open. The eForms window opens separately: log in there."
-      : "The browser has been closed and the helper logged out of eForms."),
+  const TITLE = { approvals: "Checking approvals…", practice: "Practice run…", cleo: "Making CLEO packets…", update: "Updating…" };
+  out.push(h("h1", {}, job.running ? (TITLE[job.kind] || "Filing…") : "Done"),
+    h("p", { class: "sub" }, job.running ? (job.kind === "update" ? "Keep this page and the black helper window open."
+        : "Keep this page and the black helper window open. The eForms window opens separately: log in there.")
+      : job.kind === "update" ? "" : "Any eForms window the helper opened has been closed."),
     h("div", { class: "card" }, ev.length ? block : h("p", { class: "muted" }, h("span", { class: "spin" }), " Getting ready…")));
   if (rep) out.push(reportCard(rep));
   if (q) out.push(askBox(q));
-  if (!job.running && job.result) out.push(approvals ? approvalsDone(job.result) : resultCard(job.result));
+  if (!job.running && job.result) out.push(approvals ? approvalsDone(job.result) : job.kind === "file" ? resultCard(job.result) : simpleDone(job.result));
   show(...out);
   window.scrollTo(0, document.body.scrollHeight);
 }
@@ -430,17 +447,166 @@ function resultCard(r) {
   const parts = [h("h2", {}, "Result")];
   if (r.rows.length) parts.push(h("table", {}, h("thead", {}, h("tr", {}, ["Serial", "Caliber", "Status", "App #"].map(t => h("th", {}, t)))),
     h("tbody", {}, r.rows.map(x => h("tr", {}, h("td", {}, h("b", {}, x.serial)), h("td", {}, x.caliber), h("td", {}, pill(x.status)), h("td", { class: "muted" }, x.app))))));
-  for (const p of r.packets) {
-    if (p.open) parts.push(h("div", { class: "banner good", style: "margin-top:14px" },
-      `CLEO packet for ${p.whose}: ${plural(p.apps, "application")}, cover page first. Print it and mail it. `,
-      h("button", { onclick: async () => { try { await api("/api/open", { key: p.open }); } catch (e) { alert(e.message); } } }, "Open the packet")));
-    if (p.missing.length) parts.push(h("div", { class: "banner warn", style: "margin-top:14px" },
-      `Not in the packet for ${p.whose}: ${p.missing.join(", ")}. Advanced > Make CLEO packets (menu version) gets the Form 1 copies while the forms are in process.`));
-  }
+  parts.push(...packetBlocks(r.packets || []));
   if (r.packet_note) parts.push(h("p", { class: "muted" }, r.packet_note));
   parts.push(h("div", { class: "actions", style: "margin-top:16px" }, h("button", { class: "primary", onclick: home }, "Back to my Form 1s")));
   return h("div", { class: "card" }, parts);
 }
+function packetBlocks(packets) {
+  const out = [];
+  for (const p of packets) {
+    if (p.open) out.push(h("div", { class: "banner good", style: "margin-top:14px" },
+      `CLEO packet for ${p.whose}: ${plural(p.apps, "application")}, cover page first. Print it and mail it. `,
+      h("button", { onclick: async () => { try { await api("/api/open", { key: p.open }); } catch (e) { alert(e.message); } } }, "Open the packet")));
+    if (p.missing.length) out.push(h("div", { class: "banner warn", style: "margin-top:14px" },
+      `Not in the packet for ${p.whose}: ${p.missing.join(", ")}. Make CLEO packets (More) gets the Form 1 copies while the forms are in process.`));
+  }
+  return out;
+}
+function simpleDone(r) {
+  const parts = [h("h2", {}, "Result")];
+  for (const l of r.lines || []) parts.push(h("div", { class: "log ok" }, "✔ " + l));
+  parts.push(...packetBlocks(r.packets || []));
+  parts.push(h("div", { class: "actions", style: "margin-top:16px" }, r.restart
+    ? h("button", { class: "primary", onclick: async () => { try { await api("/api/quit", {}); } catch (e) {} show(h("h1", {}, "Closed"), h("p", {}, "Double-click the helper to open the new version.")); } }, "Close the helper")
+    : h("button", { class: "primary", onclick: home }, "Back to my Form 1s")));
+  return h("div", { class: "card" }, parts);
+}
+async function startJob(path, body) {
+  try { await api(path, body); since = 0; job = { events: [] }; progress(false); }
+  catch (e) { alert(e.message); }
+}
+
+// ---------- one inventory row ----------
+async function rowScreen(serial) {
+  screen = "row";
+  let r;
+  try { r = await api("/api/row", { serial }); } catch (e) { return alert(e.message); }
+  REG = {};
+  const kv = (k, v) => v ? h("tr", {}, h("td", {}, k), h("td", {}, v)) : null;
+  const info = h("table", { class: "kv" }, h("tbody", {}, kv("Status", pill(r.status)), kv("Caliber", r.caliber), kv("Overall length", r.length ? r.length + '"' : ""),
+    kv("Filed", r.filed), kv("Approved", r.approved), kv("Days at ATF", r.days == null ? "" : String(r.days)), kv("Application #", r.app),
+    kv("eForm", r.eform), kv("Approved with conditions", r.conditions_text), kv("Built", r.built ? "Yes" + (r.design ? ` (${r.design})` : "") : ""),
+    r.nfa ? [kv("Type", r.nfa.type), kv("Manufacturer", `${r.nfa.mfr_name}, ${r.nfa.mfr_address} (${r.nfa.mfr_country})`), kv("Model", r.nfa.model),
+      kv("Barrel", r.nfa.barrel_length ? r.nfa.barrel_length + '"' : ""), kv("Description", r.nfa.description)] : null));
+  const cards = [h("div", { class: "card" }, info)];
+  const msg = h("div");
+  const done = m => { msg.replaceChildren(h("div", { class: "okline" }, "✔ " + m)); };
+  const fail = e => msg.replaceChildren(h("div", { class: "err" }, "✖ " + e.message));
+  if (r.status === "queued") {
+    const o = { serial_number: r.serial, caliber: r.caliber, overall_length: r.length, ...(r.nfa || {}) };
+    const fields = [txt(o, "serial_number", "serial_number", "Serial number"), h("div", { class: "row2" }, txt(o, "caliber", "caliber", r.nfa && r.nfa.unit === "GAUGE" ? "Gauge" : "Caliber"),
+      txt(o, "overall_length", "overall_length", "Overall length (inches)"))];
+    if (r.nfa) fields.push(h("div", { class: "row2" }, txt(o, "mfr_name", "mfr_name", "Manufacturer"), txt(o, "mfr_address", "mfr_address", "Manufacturer's city and state")),
+      h("div", { class: "row2" }, txt(o, "mfr_country", "mfr_country", "Country"), txt(o, "model", "model", "Model")),
+      h("div", { class: "row2" }, txt(o, "barrel_length", "barrel_length", "Barrel length (inches)"), txt(o, "description", "description", "Description (optional)")));
+    const save = async () => {
+      for (const g of Object.values(REG)) { g.err.classList.add("hide"); g.w.classList.remove("bad"); }
+      const res = await fetch("/api/edit", { method: "POST", headers: { "X-Key": KEY, "Content-Type": "application/json" }, body: JSON.stringify({ serial: r.serial, ...o }) });
+      let d = {}; try { d = await res.json(); } catch (e) {}
+      if (!res.ok) { for (const [k, m] of Object.entries(d.fields || {})) { const g = REG[k]; if (g) { g.err.textContent = m; g.err.classList.remove("hide"); g.w.classList.add("bad"); } }
+        return fail(new Error(d.fields ? "Fix the boxes marked in red" : d.error)); }
+      done(d.msg); later(() => rowScreen(o.serial_number), 700);
+    };
+    cards.push(h("div", { class: "card" }, h("h2", {}, "Change it"), ...fields,
+      h("div", { class: "actions" }, h("button", { class: "primary", onclick: save }, "Save changes"),
+        h("button", { onclick: () => startPractice(r.serial) }, "Practice run with it"),
+        h("button", { class: "danger", onclick: async () => { if (!confirm(`Remove ${r.serial} from the queue?`)) return;
+          try { await api("/api/remove", { serial: r.serial }); home(); } catch (e) { fail(e); } } }, "Remove from the queue"))));
+  }
+  if (r.status === "approved") {
+    const design = h("input", { type: "text", value: r.design || "", placeholder: "What it is, e.g. PCC Short" });
+    cards.push(h("div", { class: "card" }, h("h2", {}, "Approved"),
+      h("div", { class: "actions" }, h("button", { disabled: !r.pdf, title: r.pdf ? "" : "Run Check approvals to save it", onclick: async () => {
+        try { await api("/api/open-approved", { serial: r.serial }); } catch (e) { fail(e); } } }, "Open the approval PDF")),
+      field("design", r.built ? "Built: what it is" : "Mark it built (what it is, optional)", design),
+      h("div", { class: "actions" }, h("button", { class: "primary", onclick: async () => {
+          try { const d = await api("/api/builds", { designs: { [r.serial]: design.value } }); done(d.msg); } catch (e) { fail(e); } } }, r.built ? "Save the design" : "Mark built"),
+        r.built ? h("button", { onclick: async () => { if (!confirm(`Clear the build record of ${r.serial}?`)) return;
+          try { const d = await api("/api/builds", { clear: r.serial }); done(d.msg); } catch (e) { fail(e); } } }, "Clear (not built)") : null)));
+  }
+  if (r.status === "filed" || r.status === "disapproved") {
+    cards.push(h("div", { class: "card" }, h("h2", {}, r.status === "disapproved" ? "Disapproved by ATF" : "Filed"),
+      h("p", { class: "muted" }, r.status === "disapproved" ? "Find out why first (eForms has ATF's letter) and fix it, e.g. a new 5320.23 template in Settings if an address was wrong. Then file it again."
+        : "Re-filing an already filed serial makes a SECOND application. Only do it if you're sure."),
+      h("button", { class: r.status === "disapproved" ? "gold" : "danger", onclick: () => { picked = new Set([r.serial]); confirmScreen(true); } }, "Re-file it…")));
+  }
+  show(h("h1", {}, r.serial, r.kind ? h("span", { class: "pill kind" }, r.kind) : null), ...cards, msg, h("button", { onclick: home }, "Back"));
+}
+async function startPractice(serial) {
+  show(h("h1", {}, "Practice run"), h("div", { class: "card" },
+    h("p", {}, "Fills ", h("b", {}, serial), "'s Form 1 in eForms the same way as filing, including the read-back check, then ", h("b", {}, "stops"),
+      ": it never ticks the certification or clicks Sign & Submit. It stays queued. The draft stays on your eForms dashboard (delete it there, or eForms deletes it after 90 days). It clicks \"I affirm\" for you."),
+    h("div", { class: "actions" }, h("button", { class: "gold big", onclick: () => startJob("/api/practice", { serial, go: true }) }, "Open the browser"),
+      h("button", { class: "big", onclick: home }, "Back"))));
+}
+
+// ---------- more ----------
+function moreScreen() {
+  screen = "more";
+  const tile = (title, sub, fn, dis) => h("button", { class: "tile", onclick: fn, disabled: !!dis }, h("b", {}, title), h("span", {}, sub));
+  const queued = S.queued.length, approved = S.counts.approved;
+  show(h("h1", {}, "More"), h("div", { class: "tiles" },
+    tile("Make CLEO packets", "For filed forms: cover page + the CLEO copies, ready to print and mail", cleoScreen, !S.setup),
+    tile("Practice run", "Fill one Form 1 in eForms and stop before signing: nothing is submitted", practicePick, !queued || S.settings_problems.length),
+    tile("Which serial for a build?", "The next approved, not built suppressor for a caliber and length", finderScreen, !approved),
+    tile("Mark builds", "Record which approved suppressors are built and what each is", buildsScreen, !approved),
+    tile("Re-file", "A disapproved Form 1 (or, carefully, a filed one): open it from your list", () => { filter = "all"; home(); }),
+    tile("Export to Excel", "Your whole inventory as a spreadsheet", async () => { try { const d = await api("/api/export", {}); alert(d.msg); } catch (e) { alert(e.message); } }),
+    tile("Settings", "Your details, CLEO, files, other responsible persons", settingsScreen)),
+    h("p", { class: "muted small", style: "margin-top:18px" }, "Still only in the menu version (./atf): preview the steps, re-date a 5320.23, CLEO copy settings, backups, the inventory server, the phone page and capturing eForms pages after ATF changes the site."),
+    h("button", { onclick: home }, "Back"));
+}
+function practicePick() {
+  show(h("h1", {}, "Practice run"), h("p", { class: "sub" }, "Practice with which queued item? (A test serial is fine: it's never submitted.)"),
+    h("div", { class: "card" }, S.rows.filter(r => S.queued.includes(r.serial)).map(r =>
+      h("div", { class: "person" }, h("span", {}, h("b", {}, r.serial), " ", h("span", { class: "muted" }, "caliber " + r.caliber)), h("button", { onclick: () => startPractice(r.serial) }, "Practice with this")))),
+    h("button", { onclick: moreScreen }, "Back"));
+}
+async function cleoScreen() {
+  let d;
+  try { d = await api("/api/cleo-list", {}); } catch (e) { return alert(e.message); }
+  if (!d.rows.length) return show(h("h1", {}, "Make CLEO packets"), h("p", {}, "Nothing is filed and waiting at ATF. (An approved form's PDF no longer has the CLEO copy.)"), h("button", { onclick: moreScreen }, "Back"));
+  const pick = new Set(d.rows.filter(r => r.pick).map(r => r.serial));
+  const go = h("button", { class: "gold big", onclick: () => startJob("/api/cleo", { serials: [...pick] }) }, "Make the packet");
+  show(h("h1", {}, "Make CLEO packets"), h("p", { class: "sub" }, "Ticked: every filed form that's in no packet yet. Form 1 copies come from eForms (read-only) if they aren't saved yet."),
+    h("div", { class: "card picklist" }, d.rows.map(r => h("label", {}, h("input", { type: "checkbox", checked: r.pick, onchange: e => { e.target.checked ? pick.add(r.serial) : pick.delete(r.serial); go.disabled = !pick.size; } }),
+      h("b", {}, r.serial), r.kind ? h("span", { class: "pill kind" }, r.kind) : null, h("span", { class: "muted" }, `filed ${r.filed || "?"}` + (r.packed ? " · in a packet" : ""))))),
+    h("div", { class: "actions" }, go, h("button", { class: "big", onclick: moreScreen }, "Back")));
+}
+async function finderScreen() {
+  let d;
+  try { d = await api("/api/build-finder", {}); } catch (e) { return alert(e.message); }
+  const o = { caliber: (d.calibers.find(c => c.free) || {}).caliber || "", length: "" };
+  const out = h("div");
+  const go = async () => {
+    try { const r = await api("/api/build-finder", o);
+      if (!r.fits.length) return out.replaceChildren(h("div", { class: "banner warn" }, `No approved, not built caliber ${o.caliber} suppressor is ${o.length}" or longer.`));
+      const f = r.fits[0];
+      out.replaceChildren(h("div", { class: "banner good" }, h("b", {}, `Use ${f.serial}`), ` (${f.length}" approved ${f.approved})`,
+          f.conditions ? h("div", { class: "log warn" }, "⚠ approved with conditions: " + f.conditions) : null,
+          r.fits.length > 1 ? h("div", { class: "small" }, `${r.fits.length - 1} more fit: ${r.fits.slice(1, 6).map(x => x.serial).join(", ")}${r.fits.length > 6 ? " …" : ""}`) : null,
+          h("div", { style: "margin-top:8px" }, h("button", { onclick: () => rowScreen(f.serial) }, `Open ${f.serial} to mark it built`))),
+        r.unknown.length ? h("p", { class: "muted small" }, "Left out (no recorded length): " + r.unknown.join(", ")) : null);
+    } catch (e) { out.replaceChildren(h("div", { class: "err" }, "✖ " + e.message)); }
+  };
+  show(h("h1", {}, "Which serial for a build?"), h("div", { class: "card" },
+    sel(o, "caliber", "caliber", "Caliber of the build", d.calibers.filter(c => c.free).map(c => c.caliber)),
+    txt(o, "length", "length", "Overall length of the build (inches)"),
+    h("div", { class: "actions" }, h("button", { class: "gold", onclick: go }, "Find the serial")), out), h("button", { onclick: moreScreen }, "Back"));
+}
+function buildsScreen() {
+  const todo = S.rows.filter(r => r.status === "approved" && !r.built);
+  const designs = {};
+  const msg = h("div");
+  show(h("h1", {}, "Mark builds"), h("p", { class: "sub" }, "Tick the ones that are built and type what each is (optional). Only the fact that it's built is kept, never when."),
+    h("div", { class: "card" }, todo.length ? todo.map(r => { const d = h("input", { type: "text", placeholder: "What it is, e.g. PCC Short", disabled: true, oninput: e => designs[r.serial] = e.target.value });
+      return h("div", { class: "person" }, h("label", { class: "radio" }, h("input", { type: "checkbox", onchange: e => { d.disabled = !e.target.checked; if (e.target.checked) designs[r.serial] = d.value; else delete designs[r.serial]; } }),
+        h("b", {}, r.serial), h("span", { class: "muted" }, ` caliber ${r.caliber}, ${r.length || "?"}"`)), d); }) : h("p", { class: "muted" }, "Every approved suppressor is marked built.")),
+    h("div", { class: "actions" }, h("button", { class: "gold", onclick: async () => { try { const d = await api("/api/builds", { designs }); msg.replaceChildren(h("div", { class: "okline" }, "✔ " + d.msg)); await load(); } catch (e) { msg.replaceChildren(h("div", { class: "err" }, "✖ " + e.message)); } } }, "Record as built"),
+      h("button", { onclick: moreScreen }, "Back")), msg);
+}
+
 // ---------- check approvals ----------
 function approvalsScreen() {
   screen = "approvals";
@@ -456,7 +622,7 @@ function approvalsScreen() {
 }
 function miniTable(rows, cols) {
   return h("table", { class: "reads", style: "margin-left:0;width:100%" }, h("thead", {}, h("tr", {}, cols.map(c => h("th", {}, c[0])))),
-    h("tbody", {}, rows.map(r => h("tr", {}, cols.map(c => h("td", {}, c[1](r)))))));
+    h("tbody", {}, rows.map(r => h("tr", { class: "click", title: "Open", onclick: () => rowScreen(r.serial) }, cols.map(c => h("td", {}, c[1](r)))))));
 }
 function reportCard(r) {
   const parts = [h("h2", {}, "What eForms shows"),
@@ -492,7 +658,7 @@ async function resolveScreen() {
   const cards = S.pending.map(serial => {
     const num = h("input", { type: "text", placeholder: "Application number (digits)", autocomplete: "off" });
     const msg = h("div");
-    const send = async body => { try { const r = await api("/api/resolve", body); msg.replaceChildren(h("div", { class: "okline" }, "✔ " + r.msg)); setTimeout(() => { if (screen === "resolve") resolveScreen(); }, 900); }
+    const send = async body => { try { const r = await api("/api/resolve", body); msg.replaceChildren(h("div", { class: "okline" }, "✔ " + r.msg)); later(resolveScreen, 900); }
       catch (e) { msg.replaceChildren(h("div", { class: "err" }, "✖ " + e.message)); } };
     return h("div", { class: "card" }, h("h2", {}, serial),
       h("p", {}, "Find ", h("b", {}, serial), " on the eForms dashboard. Is it there as submitted?"),
