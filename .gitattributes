@@ -7,3 +7,5 @@ atf       text eol=lf
 *.pdf     binary
 .githooks/*  text eol=lf
 server/atf-server  text eol=lf
+*.command text eol=lf
+*.html    text eol=lf

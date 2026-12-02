@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Form 1 Helper</title>
+<style>
+  :root { --ink:#1b1d21; --muted:#6b7280; --line:#e5e7eb; --bg:#f4f5f7; --card:#fff; --head:#15171b; --accent:#c9a227;
+          --blue:#2563eb; --green:#15803d; --amber:#b45309; --red:#b91c1c; --cyan:#0e7490; --violet:#7c3aed; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:var(--head); color:#fff; padding:10px 28px; display:flex; align-items:center; gap:16px; }
+  header .name { font-weight:800; font-size:20px; letter-spacing:.3px; }
+  header .name b { color:var(--accent); }
+  header .name img { height:50px; display:block; } header .logo { display:flex; align-items:center; gap:14px; }
+  header .logo .app { font-weight:700; font-size:18px; padding-left:14px; border-left:1px solid #374151; }
+  header .ver { color:#9ca3af; font-size:13px; }
+  header .spacer { flex:1; }
+  header button { background:transparent; color:#d1d5db; border:1px solid #374151; }
+  header button:hover { background:#1f2937; }
+  main { max-width:1100px; margin:0 auto; padding:24px 28px 60px; }
+  h1 { font-size:24px; margin:0 0 4px; } h2 { font-size:18px; margin:0 0 12px; }
+  .sub { color:var(--muted); margin:0 0 18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px 22px; margin-bottom:18px; }
+  .chips { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:18px; }
+  .chip { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 16px; min-width:110px; }
+  .chip .n { font-size:26px; font-weight:800; line-height:1.1; } .chip .l { color:var(--muted); font-size:13px; }
+  .actions { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:18px; }
+  button { font:inherit; font-weight:600; border-radius:9px; padding:10px 18px; border:1px solid var(--line); background:#fff;
+           color:var(--ink); cursor:pointer; }
+  button:hover { background:#f9fafb; } button:disabled { opacity:.45; cursor:not-allowed; }
+  button.primary { background:var(--head); color:#fff; border-color:var(--head); }
+  button.primary:hover { background:#000; }
+  button.gold { background:var(--accent); color:#111; border-color:var(--accent); }
+  button.big { font-size:17px; padding:14px 26px; }
+  .banner { border-radius:10px; padding:12px 16px; margin-bottom:14px; border:1px solid; }
+  .banner.warn { background:#fffbeb; border-color:#fcd34d; color:#78350f; }
+  .banner.bad { background:#fef2f2; border-color:#fca5a5; color:#7f1d1d; }
+  .banner.info { background:#ecfeff; border-color:#a5f3fc; color:#164e63; }
+  .banner.good { background:#f0fdf4; border-color:#86efac; color:#14532d; }
+  .banner ul { margin:6px 0 0; padding-left:20px; }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-size:12px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); padding:8px 10px;
+       border-bottom:1px solid var(--line); }
+  td { padding:9px 10px; border-bottom:1px solid var(--line); }
+  tr:last-child td { border-bottom:0; }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .pill { display:inline-block; border-radius:999px; padding:2px 10px; font-size:13px; font-weight:600; }
+  .s-queued { background:#ecfeff; color:var(--cyan); } .s-filed { background:#eff6ff; color:var(--blue); }
+  .s-pending { background:#fffbeb; color:var(--amber); } .s-approved { background:#f0fdf4; color:var(--green); }
+  .s-disapproved { background:#fef2f2; color:var(--red); }
+  .kind { background:#f5f3ff; color:var(--violet); margin-left:6px; }
+  .tabs { display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; }
+  .tabs button { padding:6px 12px; font-size:14px; } .tabs button.on { background:var(--head); color:#fff; border-color:var(--head); }
+  .muted { color:var(--muted); } .small { font-size:13px; }
+  label { display:block; font-weight:600; margin:14px 0 6px; }
+  input[type=text], input[type=number] { font:inherit; width:100%; max-width:360px; padding:10px 12px; border:1px solid #cbd5e1;
+           border-radius:8px; background:#fff; }
+  input:focus { outline:2px solid var(--accent); border-color:var(--accent); }
+  .row2 { display:flex; gap:18px; flex-wrap:wrap; } .row2 > div { flex:1; min-width:200px; }
+  .hint { color:var(--muted); font-size:13px; margin-top:4px; }
+  .err { color:var(--red); font-weight:600; margin-top:12px; } .okline { color:var(--green); font-weight:600; margin-top:12px; }
+  .picklist label { display:flex; gap:10px; align-items:center; font-weight:500; margin:0; padding:8px 4px; border-bottom:1px solid var(--line); }
+  .check { display:flex; gap:12px; align-items:flex-start; margin:16px 0; font-weight:500; }
+  .check input { width:20px; height:20px; margin-top:2px; flex:none; }
+  .radio { display:flex; gap:10px; align-items:center; font-weight:500; margin:8px 0; }
+  .serial { font-weight:700; font-size:17px; margin:18px 0 6px; padding-top:12px; border-top:2px solid var(--line); }
+  .serial:first-child { border-top:0; padding-top:0; margin-top:0; }
+  .page { display:flex; gap:10px; align-items:center; padding:5px 0; }
+  .tick { width:22px; text-align:center; font-weight:800; }
+  .t-ok { color:var(--green); } .t-run { color:var(--accent); } .t-bad { color:var(--red); }
+  .reads { margin:4px 0 8px 32px; width:calc(100% - 32px); font-size:14px; } .reads td { padding:4px 8px; }
+  .log { margin:2px 0 2px 32px; font-size:14px; }
+  .log.warn { color:var(--amber); } .log.error { color:var(--red); font-weight:600; } .log.ok { color:var(--green); }
+  .log.info { color:var(--muted); }
+  .turn { background:#fffbeb; border:2px solid var(--accent); border-radius:12px; padding:18px 22px; margin:14px 0; }
+  .turn h3 { margin:0 0 8px; }
+  .ask { position:sticky; bottom:16px; background:#111827; color:#fff; border-radius:12px; padding:16px 20px; margin-top:16px;
+         box-shadow:0 10px 30px rgba(0,0,0,.25); }
+  .ask .prompt { white-space:pre-wrap; margin-bottom:12px; }
+  .ask input { max-width:420px; margin-bottom:10px; }
+  .ask button { margin-right:8px; }
+  .filed { color:var(--green); font-weight:800; margin:6px 0 6px 32px; }
+  .spin { display:inline-block; width:14px; height:14px; border:2px solid var(--accent); border-right-color:transparent;
+          border-radius:50%; animation:r .8s linear infinite; } @keyframes r { to { transform:rotate(360deg); } }
+  footer { text-align:center; color:var(--muted); font-size:13px; margin-top:30px; }
+  footer a { color:var(--muted); }
+  .hide { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <div class="name" id="brand">Form 1 Helper</div><div class="ver" id="ver"></div>
+  <div class="spacer"></div>
+  <button id="quit" title="Close the helper">Quit</button>
+</header>
+<main id="main"><p class="muted">Loading…</p></main>
+<script>
+"use strict";
+const KEY = new URLSearchParams(location.search).get("k") || "";
+let S = null, screen = "home", filter = "all", picked = new Set(), conf = null, since = 0, job = null, poll = null, lastQ = null;
+
+// ---------- helpers (text is never parsed as HTML) ----------
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === false || v == null) continue;
+    if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "class") e.className = v;
+    else if (k === "value") e.value = v;
+    else if (k === "checked") e.checked = !!v;
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return e;
+}
+async function api(path, body) {
+  const opt = body === undefined ? { headers: { "X-Key": KEY } }
+    : { method: "POST", headers: { "X-Key": KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const r = await fetch(path, opt);
+  let data = {};
+  try { data = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(data.error || ("Error " + r.status));
+  return data;
+}
+function show(...nodes) { const m = document.getElementById("main"); m.replaceChildren(...nodes, footer()); window.scrollTo(0, 0); }
+function footer() {
+  if (!S) return h("span");
+  const b = S.brand;
+  return h("footer", {}, `${b.name} v${S.version} · `, h("a", { href: b.url, target: "_blank", rel: "noopener" }, b.url.replace(/^https?:\/\//, "")),
+           ` · ${b.credit}`);
+}
+const STATUS = { queued: "Queued", filed: "Filed", pending: "Pending", approved: "Approved", disapproved: "Disapproved" };
+function pill(st) { return h("span", { class: "pill s-" + st }, STATUS[st] || st); }
+function plural(n, one, many) { return `${n} ${n === 1 ? one : (many || one + "s")}`; }
+
+// ---------- home ----------
+async function load() { S = await api("/api/state"); brand(); }
+function brand() {
+  const b = S.brand, parts = b.name.split(" ");
+  const el = document.getElementById("brand");
+  if (b.logo) el.replaceChildren(h("span", { class: "logo" }, h("img", { src: b.logo, alt: b.by || parts[0] }),
+                                   h("span", { class: "app" }, b.by && b.name.startsWith(b.by) ? b.name.slice(b.by.length).trim() : b.name)));
+  else el.replaceChildren(h("b", {}, parts[0]), " " + parts.slice(1).join(" "));
+  document.getElementById("ver").textContent = "v" + S.version;
+  document.title = b.name;
+}
+async function home() {
+  screen = "home";
+  try { await load(); } catch (e) { return show(h("div", { class: "banner bad" }, e.message)); }
+  if (S.job && S.job.running) return progress(true);
+  const c = S.counts, top = [];
+  if (!S.setup || S.settings_problems.length) {
+    top.push(h("div", { class: "banner warn" },
+      h("b", {}, S.setup ? "Settings aren't finished, so filing can't start yet." : "First time? Setup comes first."),
+      h("div", {}, "For now, setup is in the menu version: double-click ", h("b", {}, "atf.cmd"), " (Windows) or run ",
+        h("b", {}, "./atf"), " (Mac), and choose Settings. It's coming to this window next."),
+      S.settings_problems.length ? h("ul", {}, S.settings_problems.slice(0, 8).map(p => h("li", {}, p))) : null));
+  }
+  if (S.problem) top.push(h("div", { class: "banner bad" }, S.problem));
+  if (c.pending) top.push(h("div", { class: "banner warn" }, h("b", {}, plural(c.pending, "Form 1 is", "Form 1s are") + " pending: "),
+    "Sign & Submit was clicked but the confirmation wasn't seen. Check the eForms dashboard, then use Resolve a pending row in the menu version."));
+  if (c.disapproved) top.push(h("div", { class: "banner bad" }, h("b", {}, plural(c.disapproved, "Form 1", "Form 1s") + " disapproved by ATF. "),
+    "Fix why, then file again (menu version: Advanced > Re-file)."));
+  if (S.server && !S.server.online) top.push(h("div", { class: "banner warn" }, "Your inventory server can't be reached: this is the last data seen" + (S.server.seen ? ` (${S.server.seen})` : "") + ", read-only."));
+  for (const o of S.outbox) top.push(h("div", { class: "banner warn" }, `The filing result for ${o.serial} (#${o.number}) hasn't reached your server yet. It's kept here and sent again automatically.`));
+  if (S.update) top.push(h("div", { class: "banner info" }, `Version ${S.update} is out (you have ${S.version}). Update from the menu version for now.`));
+
+  const chips = h("div", { class: "chips" },
+    chip(c.suppressors, "suppressors"), chip(c.approved, "approved"), chip(c.in_progress, "in progress"), chip(c.queued, "queued"),
+    c.built ? chip(c.built, "built") : null, c.other_queued ? chip(c.other_queued, "SBRs etc. in the queue") : null);
+  const canFile = S.queued.length && S.setup && !S.settings_problems.length && !(S.server && !S.server.online);
+  const actions = h("div", { class: "actions" },
+    h("button", { class: "primary big", onclick: addScreen, disabled: S.server && !S.server.online }, "+ Add suppressors"),
+    h("button", { class: "gold big", onclick: pickScreen, disabled: !canFile },
+      S.queued.length ? `File ${plural(S.queued.length, "queued item")}` : "Nothing queued to file"));
+  const waits = S.waits ? h("p", { class: "muted small" },
+    `Filed → approved: median ${S.waits.median} days, average ${S.waits.average}` +
+    (S.waits.shortest !== S.waits.longest ? ` (${S.waits.shortest}–${S.waits.longest})` : "") +
+    ` · ${plural(S.waits.count, "approval")} ${S.waits.recent ? "in the last 12 months" : "in your records"}`) : null;
+  show(h("h1", {}, "Your Form 1s"), h("p", { class: "sub" }, c.other_nfa ? `Also on record: ${c.other_nfa}.` : "Everything in your inventory, by serial number."),
+       ...top, chips, actions, inventoryCard(), waits);
+}
+function chip(n, label) { return h("div", { class: "chip" }, h("div", { class: "n" }, n), h("div", { class: "l" }, label)); }
+function inventoryCard() {
+  const tabs = [["all", "All"], ["queued", "Queued"], ["progress", "In progress"], ["approved", "Approved"]];
+  const want = r => filter === "all" || (filter === "queued" && r.status === "queued") ||
+    (filter === "progress" && (r.status === "filed" || r.status === "pending")) || (filter === "approved" && r.status === "approved");
+  const rows = S.rows.filter(want);
+  const body = rows.length ? h("table", {},
+    h("thead", {}, h("tr", {}, ["Serial", "Caliber", "Length", "Status", "Filed", "Approved", "Days", "Built", "App #"].map(t => h("th", {}, t)))),
+    h("tbody", {}, rows.map(r => h("tr", {},
+      h("td", {}, h("b", {}, r.serial), r.kind ? h("span", { class: "pill kind" }, r.kind) : null),
+      h("td", {}, r.caliber), h("td", {}, r.length ? r.length + '"' : ""), h("td", {}, pill(r.status)),
+      h("td", {}, r.filed), h("td", {}, r.approved, r.conditions ? h("span", { class: "pill s-pending", title: "Approved with conditions" }, " conditions") : null),
+      h("td", { class: "num" }, r.days == null ? "" : (r.status === "approved" ? r.days : h("span", { class: "muted" }, r.days + " so far"))),
+      h("td", {}, r.built ? "✔" : ""), h("td", { class: "muted" }, r.app)))))
+    : h("p", { class: "muted" }, S.rows.length ? "Nothing here." : "No suppressors yet. Add your first ones with + Add suppressors.");
+  return h("div", { class: "card" },
+    h("div", { class: "tabs" }, tabs.map(([k, t]) => h("button", { class: filter === k ? "on" : "", onclick: () => { filter = k; home(); } }, t))), body);
+}
+
+// ---------- add ----------
+function addScreen() {
+  screen = "add";
+  const d = S.add_defaults;
+  const count = h("input", { type: "number", min: 1, max: 100, value: "1", id: "count" });
+  const serial = h("input", { type: "text", value: d.serial, id: "serial", autocomplete: "off" });
+  const cal = h("input", { type: "text", value: d.caliber, id: "cal", autocomplete: "off" });
+  const len = h("input", { type: "text", value: d.length, id: "len", autocomplete: "off" });
+  const prev = h("div", { class: "hint" }), msg = h("div");
+  const firstLabel = h("label", { for: "serial" }, "Serial number");
+  let t = null;
+  const refresh = () => {
+    const n = parseInt(count.value || "1", 10) || 1;
+    firstLabel.textContent = n > 1 ? `First of the ${n} serial numbers` : "Serial number";
+    clearTimeout(t);
+    t = setTimeout(async () => {
+      if (n < 2 || !serial.value.trim()) return prev.textContent = "";
+      try { const p = await api("/api/preview", { count: n, serial: serial.value });
+        prev.textContent = p.serials.length ? `Adds ${p.serials[0]} – ${p.serials[p.serials.length - 1]}` : "The serial needs a number to count up from (like A101).";
+      } catch (e) {}
+    }, 200);
+  };
+  count.addEventListener("input", refresh); serial.addEventListener("input", refresh);
+  const add = async () => {
+    msg.replaceChildren();
+    try {
+      const r = await api("/api/add", { count: count.value, serial: serial.value, caliber: cal.value, length: len.value });
+      const a = r.added;
+      msg.replaceChildren(h("div", { class: "okline" }, "✔ Added " + (a.length === 1 ? a[0] : `${a[0]} – ${a[a.length - 1]} (${a.length} suppressors)`)));
+      await load();
+      serial.value = S.add_defaults.serial; count.value = "1"; refresh();
+    } catch (e) { msg.replaceChildren(h("div", { class: "err" }, "✖ " + e.message)); }
+  };
+  show(h("h1", {}, "Add suppressors"),
+    h("p", { class: "sub" }, "Add one, or a run with serials that count up (A101, A102, …) and the same caliber and length."),
+    h("div", { class: "card" },
+      h("label", { for: "count" }, "How many?"), count,
+      firstLabel, serial, prev,
+      h("div", { class: "row2" },
+        h("div", {}, h("label", { for: "cal" }, "Caliber"), cal, h("div", { class: "hint" }, "e.g. 9, 22, 5.56, 30")),
+        h("div", {}, h("label", { for: "len" }, "Overall length (inches)"), len, h("div", { class: "hint" }, "e.g. 12 or 6.5"))),
+      h("div", { class: "actions", style: "margin-top:20px" }, h("button", { class: "primary", onclick: add }, "Add to the queue"),
+        h("button", { onclick: home }, "Done")), msg),
+    h("p", { class: "muted small" }, "SBRs, SBSs and AOWs: add them in the menu version for now (Add > An SBR, SBS or AOW)."));
+  serial.focus();
+}
+
+// ---------- file: pick, confirm ----------
+function pickScreen() {
+  screen = "pick";
+  picked = new Set(S.queued);
+  const rows = S.rows.filter(r => S.queued.includes(r.serial));
+  const list = h("div", { class: "picklist" }, rows.map(r => {
+    const box = h("input", { type: "checkbox", checked: true, onchange: e => { e.target.checked ? picked.add(r.serial) : picked.delete(r.serial); next.disabled = !picked.size; } });
+    return h("label", {}, box, h("b", {}, r.serial), r.kind ? h("span", { class: "pill kind" }, r.kind) : null,
+             h("span", { class: "muted" }, `caliber ${r.caliber}` + (r.length ? `, ${r.length}"` : "")));
+  }));
+  const next = h("button", { class: "gold big", onclick: confirmScreen }, "Next");
+  show(h("h1", {}, "File Form 1s"), h("p", { class: "sub" }, "Untick any you don't want to file now."),
+       h("div", { class: "card" }, list), h("div", { class: "actions" }, next, h("button", { class: "big", onclick: home }, "Back")));
+}
+async function confirmScreen() {
+  let p;
+  try { p = await api("/api/prepare", { serials: [...picked] }); }
+  catch (e) { return show(h("div", { class: "banner bad" }, e.message), h("button", { onclick: home }, "Back")); }
+  if (p.blocked) return show(h("h1", {}, "File Form 1s"),
+    h("div", { class: "banner bad" }, h("b", {}, p.blocked), h("ul", {}, p.problems.map(x => h("li", {}, x)))),
+    h("button", { onclick: home }, "Back"));
+  conf = p;
+  const ssnNo = h("input", { type: "radio", name: "ssn", checked: true }), ssnYes = h("input", { type: "radio", name: "ssn" });
+  const affirm = h("input", { type: "checkbox", onchange: e => go.disabled = !e.target.checked });
+  const go = h("button", { class: "gold big", disabled: true, onclick: () => start(ssnYes.checked) }, "Open the browser and file");
+  const n = p.items.length;
+  show(h("h1", {}, `File ${plural(n, "Form 1")}`), h("p", { class: "sub" }, "Check everything, then confirm."),
+    h("div", { class: "card" },
+      h("h2", {}, "What's being filed"), h("ul", {}, p.items.map(x => h("li", {}, x))),
+      h("p", {}, h("b", {}, "Filing as: "), p.individual ? "an individual (you)" : "your trust"),
+      p.others.length ? h("p", {}, h("b", {}, "Responsible persons: "), `you + ${plural(p.others.length, "other")} (${p.others.join(", ")}), each with their 5320.23 dated today`) : null,
+      p.answers ? h("p", {}, p.answers) : null,
+      h("p", { class: "muted" }, p.cleo)),
+    h("div", { class: "card" },
+      h("h2", {}, "SSN"),
+      h("label", { class: "radio" }, ssnNo, "Leave it blank (optional on the form; leaving it blank may delay processing)"),
+      h("label", { class: "radio" }, ssnYes, `Pause so I can type ${p.ssn_whose} on each form myself`),
+      h("p", { class: "hint" }, "The helper never sees, stores or types your SSN, emailed code or PIN.")),
+    h("div", { class: "card" },
+      h("h2", {}, "Confirm"),
+      h("label", { class: "check" }, affirm, h("span", {},
+        "I affirm that each is a legitimate Form 1 application (the portal's \"I affirm\")" +
+        (p.individual ? ", that my answers to questions 11.A–11.M are true today," : ",") +
+        " and I authorize the helper to tick the certification and click Sign & Submit for each one, only after every " +
+        "read-back check and the portal's validation pass. I still enter the emailed code and my PIN.")),
+      h("div", { class: "actions" }, go, h("button", { class: "big", onclick: home }, "Back"))));
+}
+async function start(ssn) {
+  try { await api("/api/file", { serials: conf.serials, ssn, affirm: true }); }
+  catch (e) { return show(h("div", { class: "banner bad" }, e.message), h("button", { onclick: home }, "Back")); }
+  since = 0; job = { events: [] };
+  progress(false);
+}
+
+// ---------- progress ----------
+function progress(resume) {
+  screen = "progress";
+  if (resume) { since = 0; job = { events: [] }; }
+  clearInterval(poll);
+  poll = setInterval(tick, 500);
+  tick();
+}
+async function tick() {
+  let v;
+  try { v = await api("/api/job?since=" + since); } catch (e) { return; }
+  job.events.push(...v.events); since += v.events.length;
+  job.running = v.running; job.result = v.result;
+  const newQ = v.question ? v.question.id : null;
+  if (newQ !== lastQ || v.events.length || !v.running) drawProgress(v.question);
+  if (newQ && newQ !== lastQ) beep();
+  lastQ = newQ;
+  if (!v.running) clearInterval(poll);
+}
+function drawProgress(q) {
+  const out = [], ev = job.events;
+  let pages = null, curPage = null, reads = null;
+  const closePage = mark => { if (curPage) { curPage.tick.className = "tick " + mark; curPage.tick.textContent = mark === "t-bad" ? "✖" : "✔"; curPage = null; } };
+  const block = h("div");
+  let waitingTurn = null;
+  ev.forEach((e, i) => {
+    if (e.kind === "row") { closePage("t-ok"); block.append(h("div", { class: "serial" }, `${e.serial} · caliber ${e.caliber}`)); }
+    else if (e.kind === "section") {
+      closePage("t-ok");
+      const t = h("span", { class: "tick t-run" }, h("span", { class: "spin" }));
+      curPage = { tick: t }; reads = null;
+      block.append(h("div", { class: "page" }, t, e.name));
+    } else if (e.kind === "expect") {
+      if (!reads) { reads = h("tbody"); block.append(h("table", { class: "reads" }, h("thead", {}, h("tr", {}, ["Field", "Expected", "eForms shows", ""].map(x => h("th", {}, x)))), reads)); }
+      reads.append(h("tr", {}, h("td", {}, e.label), h("td", {}, e.want), h("td", {}, e.got), h("td", { class: e.ok ? "t-ok" : "t-bad" }, e.ok ? "✔" : "✖ MISMATCH")));
+    } else if (e.kind === "banner") {
+      closePage("t-ok");
+      waitingTurn = h("div", { class: "turn" }, h("h3", {}, "✋ Your turn in the eForms window"),
+        h("ol", {}, h("li", {}, "Enter the 6-digit code from your email and click ", h("b", {}, "Verify")),
+          h("li", {}, "Enter your eForms PIN and click ", h("b", {}, "Submit"))),
+        h("div", { class: "muted small" }, "The helper is waiting for the confirmation (up to 15 minutes)."));
+      block.append(waitingTurn);
+      if (i === ev.length - 1) beep();
+    } else if (e.kind === "done") {
+      closePage("t-ok"); if (waitingTurn) waitingTurn.remove(); waitingTurn = null;
+      block.append(h("div", { class: "filed" }, `✔ Filed: application #${e.number}`));
+    } else if (e.kind === "error") { closePage("t-bad"); block.append(h("div", { class: "log error" }, "✖ " + e.text)); }
+    else if (e.kind === "warn") block.append(h("div", { class: "log warn" }, "⚠ " + e.text));
+    else if (e.kind === "ok") block.append(h("div", { class: "log ok" }, "✔ " + e.text));
+    else if (e.kind === "info" && e.text) block.append(h("div", { class: "log info" }, e.text.replace(/\s*\(Ctrl-C stops and logs out\)/, "")));
+  });
+  if (!job.running) closePage(job.result && job.result.filed.length ? "t-ok" : "t-ok");
+  out.push(h("h1", {}, job.running ? "Filing…" : "Done"),
+    h("p", { class: "sub" }, job.running ? "Keep this page and the black helper window open. The eForms window opens separately: log in there."
+      : "The browser has been closed and the helper logged out of eForms."),
+    h("div", { class: "card" }, ev.length ? block : h("p", { class: "muted" }, h("span", { class: "spin" }), " Getting ready…")));
+  if (q) out.push(askBox(q));
+  if (!job.running && job.result) out.push(resultCard(job.result));
+  show(...out);
+  window.scrollTo(0, document.body.scrollHeight);
+}
+function askBox(q) {
+  const txt = h("input", { type: "text", autocomplete: "off", placeholder: "(optional)" });
+  const send = async text => { try { await api("/api/answer", { id: q.id, text }); tick(); } catch (e) { alertLine.textContent = e.message; } };
+  const alertLine = h("div", { class: "err" });
+  const login = /^log in/i.test(q.prompt);
+  const needsText = /type|number|spelling/i.test(q.prompt) && !q.yesno;
+  return h("div", { class: "ask" },
+    h("div", { class: "prompt" }, friendly(q.prompt)),
+    needsText ? txt : null,
+    q.yesno ? [h("button", { class: "gold", onclick: () => send("y") }, "Yes"), h("button", { onclick: () => send("n") }, "No")]
+      : h("button", { class: "gold", onclick: () => send(needsText ? txt.value : "") }, login ? "I'm logged in: continue" : "Continue"),
+    q.can_stop ? h("button", { onclick: () => send("q") }, "Stop") : null, alertLine);
+}
+function friendly(p) {
+  if (/^log in/i.test(p)) return "Log in to eForms in the window that just opened (including the code they send you). " +
+    "Wait for the eForms home page, then click below: the helper opens the Form 1 for you.";
+  if (/log out and close the browser/i.test(p)) return "All done in eForms. Click Continue to log out and close its window.";
+  const t = p.replace(/,? ?then press Enter\.*\s*$/i, ".").replace(/press Enter/ig, "click Continue").replace(/\.\.\.\s*$/, "");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+function resultCard(r) {
+  const parts = [h("h2", {}, "Result")];
+  if (r.rows.length) parts.push(h("table", {}, h("thead", {}, h("tr", {}, ["Serial", "Caliber", "Status", "App #"].map(t => h("th", {}, t)))),
+    h("tbody", {}, r.rows.map(x => h("tr", {}, h("td", {}, h("b", {}, x.serial)), h("td", {}, x.caliber), h("td", {}, pill(x.status)), h("td", { class: "muted" }, x.app))))));
+  for (const p of r.packets) {
+    if (p.open) parts.push(h("div", { class: "banner good", style: "margin-top:14px" },
+      `CLEO packet for ${p.whose}: ${plural(p.apps, "application")}, cover page first. Print it and mail it. `,
+      h("button", { onclick: async () => { try { await api("/api/open", { key: p.open }); } catch (e) { alert(e.message); } } }, "Open the packet")));
+    if (p.missing.length) parts.push(h("div", { class: "banner warn", style: "margin-top:14px" },
+      `Not in the packet for ${p.whose}: ${p.missing.join(", ")}. Advanced > Make CLEO packets (menu version) gets the Form 1 copies while the forms are in process.`));
+  }
+  if (r.packet_note) parts.push(h("p", { class: "muted" }, r.packet_note));
+  parts.push(h("div", { class: "actions", style: "margin-top:16px" }, h("button", { class: "primary", onclick: home }, "Back to my Form 1s")));
+  return h("div", { class: "card" }, parts);
+}
+function beep() {
+  try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain();
+    o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.value = .08; o.start(); o.stop(a.currentTime + .25); } catch (e) {}
+}
+
+document.getElementById("quit").addEventListener("click", async () => {
+  if (!confirm("Close the helper?")) return;
+  try { await api("/api/quit", {}); show(h("h1", {}, "The helper is closed."), h("p", { class: "muted" }, "You can close this tab. Double-click the helper to open it again.")); }
+  catch (e) { alert(e.message); }
+});
+home();
+</script>
+</body>
+</html>

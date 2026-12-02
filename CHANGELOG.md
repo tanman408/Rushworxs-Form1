@@ -7,6 +7,15 @@ To update: from the next version on, the menu offers **⬆ Update to version …
 Git, `git pull` in the folder, then run `./install.sh` (Windows: `.\install.cmd`) again in case the requirements
 changed. Without Git, download the new release's ZIP and copy your `data`, `forms` and `out` folders into the new copy.
 
+## Unreleased (Rushworxs)
+
+### New
+- **Window version (stage 1):** double-click **Rushworxs Form 1 Helper.cmd** (Windows) or **Rushworxs Form 1
+  Helper.command** (Mac), or run `./atf gui`. It opens in your browser, on this computer only: your Form 1s at a
+  glance, **Add suppressors**, and **File** with a live screen (each page ticked off, the read-back checks, a "your
+  turn" box for the emailed code and PIN, and buttons for the helper's questions). Setup, Check approvals, SBRs and
+  the other menus are still in the menu version (`./atf`) for now. Not yet tested on a real eForms filing.
+
 ## 1.7.1 (2026-11-29)
 
 ### Fixed

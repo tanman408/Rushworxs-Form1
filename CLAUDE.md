@@ -42,6 +42,16 @@ rich + questionary. Built interactively 2026-10-08/09. Personal status for a giv
   labels are font-garbled), the item-5 CLEO "NAME, TITLE" line found by position right of the agency name. ATF's own fillable PDF was rejected:
   digital-signature field (refilling after signing breaks it), image field for the photo, hybrid XFA form.
 
+## Window version (src/gui.py + src/gui.html; Rushworxs, stage 1 2026-12-01)
+`./atf gui` / the double-click launchers `Rushworxs Form 1 Helper.cmd|.command`: a stdlib ThreadingHTTPServer on
+127.0.0.1 only (8766, else any free port), random key per run (`?k=` / `X-Key`), Host header must be 127.0.0.1/localhost
+(DNS rebinding), POSTs JSON only, strict CSP, nothing external (the logo is a data: link). The page polls
+`/api/job?since=n`; the engine's emit/ask go to `gui.Job` (ask blocks the filing thread until the page answers;
+`step` events are dropped: they carry personal values). Filing = the menu's file_flow (stamp, CLEO copies,
+`file_rows`, packets) in a thread; one run at a time; Quit and Ctrl-C wait for a run (eForms allows one session).
+Screenshot-safe like the menu (last 4 digits, no trust name). **Branding only in `gui.BRAND` + `brand/logo.png`**
+(gui.html names no one; a test checks), so an unbranded copy is one edit. Tests: `tests/test_gui.py` (fake portal).
+
 ## Commands
 `./atf` with no arguments opens the menu. `./atf <command> ...` (= `.venv/bin/python src/atf.py <command> ...`) is the
 plain CLI, kept for debugging/scripting:

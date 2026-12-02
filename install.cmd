@@ -88,7 +88,8 @@ if not exist data mkdir data
 if not exist out mkdir out
 if not exist forms mkdir forms
 echo.
-echo Installed. Run .\atf.cmd to set up your trust (first run) and file.
+echo Installed. Run .\atf.cmd to set up your trust (first run) and file,
+echo or double-click "Rushworxs Form 1 Helper.cmd" for the window version.
 if not defined CI pause
 exit /b 0
 

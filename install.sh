@@ -162,6 +162,7 @@ if [ "$(uname -s)" = Linux ] && ! .venv/bin/python -c "$STARTS" >/dev/null 2>&1;
   fi
 fi
 mkdir -p data out forms
-chmod +x atf
+chmod +x atf "Rushworxs Form 1 Helper.command"
 echo
-echo "Installed. Run ./atf to set up your trust (first run) and file."
+echo "Installed. Run ./atf to set up your trust (first run) and file,"
+echo "or double-click \"Rushworxs Form 1 Helper.command\" for the window version."
