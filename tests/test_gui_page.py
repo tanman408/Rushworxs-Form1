@@ -5,24 +5,18 @@ from test_gui import app  # noqa: F401
 
 def test_new_folder_page_is_clean(sandbox, app):
     from playwright.sync_api import sync_playwright
-    import gc
-    srv = [s for s in gc.get_objects() if isinstance(s, gui.ThreadingHTTPServer)][-1]
-    key = [c.cell_contents for c in srv.RequestHandlerClass._allowed.__closure__ if isinstance(c.cell_contents, str)][0]
     with sync_playwright() as pw:
         b = pw.chromium.launch(); pg = b.new_page()
-        pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/?k={key}"); pg.wait_for_selector("text=Your Form 1s")
+        pg.goto(app.link); pg.wait_for_selector("text=Your Form 1s")
         body = pg.inner_text("body"); b.close()
     assert "null" not in body and "No such file" not in body and "First time?" in body
 
 
 def test_add_fills_in_the_next_serial(configured, app):
     from playwright.sync_api import sync_playwright
-    import gc
-    srv = [s for s in gc.get_objects() if isinstance(s, gui.ThreadingHTTPServer)][-1]
-    key = [c.cell_contents for c in srv.RequestHandlerClass._allowed.__closure__ if isinstance(c.cell_contents, str)][0]
     with sync_playwright() as pw:
         b = pw.chromium.launch(); pg = b.new_page()
-        pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/?k={key}"); pg.wait_for_selector("text=Your Form 1s")
+        pg.goto(app.link); pg.wait_for_selector("text=Your Form 1s")
         pg.click("text=+ Add suppressors")
         pg.fill("#serial", "STINKY1"); pg.fill("#count", "3"); pg.fill("#cal", "9"); pg.fill("#len", "7")
         pg.wait_for_selector("text=STINKY3")                                   # shows every serial it will add
@@ -38,17 +32,14 @@ def test_add_fills_in_the_next_serial(configured, app):
 def test_first_run_setup_in_the_browser(sandbox, app, tmp_path):
     """A new user: Start setup, accept, pick the template (answers read in), fill the rest, pick files, Save."""
     from playwright.sync_api import sync_playwright
-    import gc
     import os
     from conftest import FIXTURE
     for name, data in (("prints.eft", b"1.001:x"), ("me.jpg", b"\xff\xd8x"), ("trust.pdf", b"%PDF-1.4 x")):
         (tmp_path / name).write_bytes(data)
-    srv = [s for s in gc.get_objects() if isinstance(s, gui.ThreadingHTTPServer)][-1]
-    key = [c.cell_contents for c in srv.RequestHandlerClass._allowed.__closure__ if isinstance(c.cell_contents, str)][0]
     shots = os.environ.get("GUI_SHOTS")
     with sync_playwright() as pw:
         b = pw.chromium.launch(); pg = b.new_page(viewport={"width": 1200, "height": 900})
-        pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/?k={key}"); pg.wait_for_selector("text=First time?")
+        pg.goto(app.link); pg.wait_for_selector("text=First time?")
         pg.click("text=Start setup"); pg.wait_for_selector("text=Welcome")
         pg.set_input_files("input[type=file][accept='.pdf'] >> nth=0", str(FIXTURE))
         pg.wait_for_selector("text=Read 12 answers")
@@ -74,13 +65,10 @@ def test_first_run_setup_in_the_browser(sandbox, app, tmp_path):
     assert atf.settings_problems() == []
 
 
-def _page(pw):
-    import gc
-    srv = [s for s in gc.get_objects() if isinstance(s, gui.ThreadingHTTPServer)][-1]
-    key = [c.cell_contents for c in srv.RequestHandlerClass._allowed.__closure__ if isinstance(c.cell_contents, str)][0]
+def _page(pw, app):
     b = pw.chromium.launch()
     pg = b.new_page(viewport={"width": 1200, "height": 900})
-    pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/?k={key}")
+    pg.goto(app.link)
     pg.wait_for_selector("text=Your Form 1s")
     return b, pg
 
@@ -92,7 +80,7 @@ def test_resolve_and_sbr_screens(configured, app):
     queue(("P1", "9", "pending"))
     shots = os.environ.get("GUI_SHOTS")
     with sync_playwright() as pw:
-        b, pg = _page(pw)
+        b, pg = _page(pw, app)
         pg.click("text=Resolve"); pg.wait_for_selector("text=Is it there as submitted?")
         pg.fill("input[placeholder^='Application number']", "123456789"); pg.click("button:has-text('It was filed')")
         pg.wait_for_selector("text=P1 marked filed")
@@ -128,7 +116,7 @@ def test_check_approvals_screen(configured, app, dashboard):
     dashboard(FORMS[:5])
     shots = os.environ.get("GUI_SHOTS")
     with sync_playwright() as pw:
-        b, pg = _page(pw)
+        b, pg = _page(pw, app)
         pg.click("button:text-is('Check approvals')"); pg.wait_for_selector("text=Read-only:")
         pg.click("text=Open the browser")
         pg.wait_for_selector("text=I'm logged in", timeout=30000); pg.click("text=I'm logged in")
@@ -155,7 +143,7 @@ def test_stage4_screens(configured, app, monkeypatch):
     rows = atf.load_rows(); rows[0]["overall_length"] = "8"; atf.save_rows(rows)
     shots = os.environ.get("GUI_SHOTS")
     with sync_playwright() as pw:
-        b, pg = _page(pw)
+        b, pg = _page(pw, app)
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.click("tr:has-text('Q1')"); pg.wait_for_selector("text=Change it")

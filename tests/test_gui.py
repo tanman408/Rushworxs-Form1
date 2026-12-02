@@ -37,8 +37,10 @@ def app(monkeypatch):
         except urllib.error.HTTPError as e:
             return e.code, json.loads(e.read() or b"{}")
     call.job = job
+    call.link = link
     yield call
     server.shutdown()
+    server.server_close()
 
 
 def test_needs_the_key_and_this_computers_address(configured, app):
