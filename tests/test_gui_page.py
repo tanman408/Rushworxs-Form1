@@ -72,3 +72,76 @@ def test_first_run_setup_in_the_browser(sandbox, app, tmp_path):
             pg.screenshot(path=f"{shots}/setup_saved.png")
         b.close()
     assert atf.settings_problems() == []
+
+
+def _page(pw):
+    import gc
+    srv = [s for s in gc.get_objects() if isinstance(s, gui.ThreadingHTTPServer)][-1]
+    key = [c.cell_contents for c in srv.RequestHandlerClass._allowed.__closure__ if isinstance(c.cell_contents, str)][0]
+    b = pw.chromium.launch()
+    pg = b.new_page(viewport={"width": 1200, "height": 900})
+    pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/?k={key}")
+    pg.wait_for_selector("text=Your Form 1s")
+    return b, pg
+
+
+def test_resolve_and_sbr_screens(configured, app):
+    import os
+    from playwright.sync_api import sync_playwright
+    from conftest import queue
+    queue(("P1", "9", "pending"))
+    shots = os.environ.get("GUI_SHOTS")
+    with sync_playwright() as pw:
+        b, pg = _page(pw)
+        pg.click("text=Resolve"); pg.wait_for_selector("text=Is it there as submitted?")
+        pg.fill("input[placeholder^='Application number']", "123456789"); pg.click("button:has-text('It was filed')")
+        pg.wait_for_selector("text=P1 marked filed")
+        pg.click("button:text-is('Back')"); pg.wait_for_selector("text=Your Form 1s")
+        pg.click("text=+ SBR / SBS / AOW"); pg.wait_for_selector("text=Add an SBR, SBS or AOW")
+        pg.fill(".fld:has-text('Serial number') input", "XYZ123")
+        pg.fill(".fld:has-text(\"Manufacturer's name\") input", "AERO PRECISION")
+        pg.fill(".fld:has-text('city and state') input", "TACOMA, WA")
+        pg.fill(".fld:has-text('Model as engraved') input", "M4E1")
+        pg.fill("input[placeholder='e.g. 5.56 or 12']", "MULTI")
+        pg.fill(".fld:has-text('Barrel length') input", "10.3")
+        pg.fill(".fld:has-text('Overall length') input", "30")
+        pg.click("text=Add it to the queue"); pg.wait_for_selector("text=One caliber")
+        pg.fill("input[placeholder='e.g. 5.56 or 12']", "5.56")
+        if shots:
+            pg.screenshot(path=f"{shots}/sbr.png", full_page=True)
+        pg.click("text=Add it to the queue"); pg.wait_for_selector("text=is in the queue")
+        b.close()
+    rows = {r["serial_number"]: r for r in atf.load_rows()}
+    assert rows["P1"]["status"] == "filed" and atf.is_nfa_row(rows["XYZ123"])
+
+
+
+from test_approvals import FORMS, dashboard  # noqa: E402,F401  (the fake eForms dashboard)
+
+
+def test_check_approvals_screen(configured, app, dashboard):
+    """The whole Check approvals run from the page: the fake eForms dashboard runs in the helper's own thread."""
+    import os
+    from playwright.sync_api import sync_playwright
+    from conftest import queue
+    queue(("T201", "22", "filed", "1"), ("T204", "22", "filed", "4"))
+    dashboard(FORMS[:5])
+    shots = os.environ.get("GUI_SHOTS")
+    with sync_playwright() as pw:
+        b, pg = _page(pw)
+        pg.click("button:text-is('Check approvals')"); pg.wait_for_selector("text=Read-only:")
+        pg.click("text=Open the browser")
+        pg.wait_for_selector("text=I'm logged in", timeout=30000); pg.click("text=I'm logged in")
+        pg.wait_for_selector("text=Approved, NOT in your records (2)", timeout=90000)
+        pg.wait_for_selector(".ask:has-text('Add the 2 approved')", timeout=30000)
+        if shots:
+            pg.screenshot(path=f"{shots}/approvals.png", full_page=True)
+        errs = []
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.click(".ask button:text-is('Yes')")
+        pg.wait_for_selector("text=Back to my Form 1s", timeout=60000)
+        assert pg.is_visible("text=2 suppressor(s) added")
+        if shots:
+            pg.screenshot(path=f"{shots}/approvals_done.png", full_page=True)
+        b.close()
+    assert errs == [] and len(atf.load_rows()) == 4

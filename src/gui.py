@@ -97,6 +97,7 @@ def state():
                    "other_nfa": atf.nfa_counts(sbrs) if sbrs else ""},
         "waits": atf.approval_waits(rows),
         "queued": [r["serial_number"] for r in rows if r["status"] not in atf.SKIP],
+        "pending": [r["serial_number"] for r in rows if r["status"] == "pending"],
         "add_defaults": {"serial": ui.next_serial(last["serial_number"]), "caliber": last["caliber"],
                          "length": last.get("overall_length") or str((_settings().get("firearm") or {}).get("overall_length") or "12")},
         "update": new["version"] if new else "",
@@ -206,13 +207,13 @@ class Job:
         self.reset()
 
     def reset(self):
-        self.id, self.running, self.events, self.question, self.result = None, False, [], None, None
+        self.id, self.running, self.events, self.question, self.result, self.kind = None, False, [], None, None, ""
         self._answer, self._answered = None, threading.Event()
         self.openable = {}
 
     def summary(self):
         with self.lock:
-            return {"id": self.id, "running": self.running} if self.id else None
+            return {"id": self.id, "running": self.running, "kind": self.kind} if self.id else None
 
     def add(self, kind, text="", **data):
         with self.lock:
@@ -260,22 +261,50 @@ class Job:
     def view(self, since):
         with self.lock:
             return {"id": self.id, "running": self.running, "events": self.events[since:], "question": self.question,
-                    "result": self.result}
+                    "result": self.result, "kind": self.kind}
 
     def start(self, body):
         with self.lock:
             if self.running:
-                raise Refused("A filing run is already going")
+                raise Refused("Something is already running in eForms: wait for it to finish")
         if body.get("affirm") is not True:
             raise Refused("Tick the box to confirm first")
         prep = prepare(body)
         if prep.get("blocked"):
             raise Refused(prep["blocked"] + ": " + "; ".join(prep["problems"]))
+        return self._launch("file", lambda: self._run(prep["serials"], bool(body.get("ssn"))))
+
+    def _launch(self, kind, target):
         with self.lock:
+            if self.running:
+                raise Refused("Something is already running in eForms: wait for it to finish")
             self.reset()
-            self.id, self.running = secrets.token_hex(6), True
-        threading.Thread(target=self._run, args=(prep["serials"], bool(body.get("ssn"))), daemon=True).start()
+            self.id, self.running, self.kind = secrets.token_hex(6), True, kind
+        threading.Thread(target=target, daemon=True).start()
         return {"id": self.id}
+
+    def start_approvals(self, body):
+        if not (atf.DATA / "trust.yaml").exists():
+            raise Refused("Set up your details first (Settings)")
+        return self._launch("approvals", self._approvals)
+
+    def _approvals(self):
+        result = {"lines": [], "alerts": []}
+        try:
+            result = approvals_run(self)
+        except Refused as e:
+            self.add("error", str(e))
+        except SystemExit as e:
+            if e.code not in (None, 0):
+                self.add("error", str(e.code) if not isinstance(e.code, int) else "Stopped.")
+        except Exception as e:
+            atf.OUT.mkdir(exist_ok=True)
+            (atf.OUT / "last_error.txt").write_text(traceback.format_exc(), encoding="utf-8")
+            self.add("error", f"Something went wrong: {str(e).splitlines()[0] if str(e) else type(e).__name__} "
+                              "(details in out/last_error.txt). Any browser it opened has been closed.")
+        finally:
+            with self.lock:
+                self.result, self.running, self.question = result, False, None
 
     def _run(self, serials, ssn):
         before, indices = {}, []
@@ -347,6 +376,155 @@ class Job:
             raise Refused("That file isn't there any more")
         ui.open_file(path)
         return {"ok": True}
+
+
+def _yes(job, prompt):
+    """A Yes/No question on the page (default Yes, like the menu's)."""
+    return job.ask(prompt + " [Y/n]").strip().lower() not in ("n", "no")
+
+
+def approvals_run(job):
+    """The menu's Check approvals (ui.approvals_flow) with the page as its screen. Returns the result card's contents."""
+    others, in_process = [], []
+    found, problems = atf.fetch_approved(others, in_process)
+    records, more = atf.read_approved(found)
+    rejected, more_rejected = atf.read_approved(others)
+    submitted, more_submitted = atf.read_approved(in_process)
+    more += more_rejected + more_submitted
+    rep = atf.approval_report(records, atf.load_rows(), atf.load_trust())
+    sup = sum(1 for r in records if "SILENCER" in r["type"].upper())
+    nfa = [{"type": " ".join(r["type"].upper().split())} for r in records if atf.is_other_nfa(r)]
+    unread = sum(rep["skipped"].values())
+    table = lambda items: [{"serial": r["serial"] or "?", "caliber": r["caliber"], "length": r["overall_length"],  # noqa: E731
+                            "approved": r["approval_date"], "notes": "; ".join(notes)} for r, notes in items]
+    out = {"count": len(records), "suppressors": sup, "nfa": atf.nfa_counts(nfa) if nfa else "", "unread": unread,
+           "matched": table(rep["matched"]), "differs": table(rep["differs"]), "unknown": table(rep["unknown"]),
+           "disapproved": [], "notes": [], "in_process": [], "lines": [], "alerts": [], "waiting": []}
+    updated, added = atf.apply_approvals(records)
+    nrep = atf.not_approved_report(rejected, atf.load_rows())
+    marked = atf.record_disapprovals([row["serial_number"] for row, _ in nrep["disapproved"]])
+    out["disapproved"] = [{"serial": row["serial_number"], "caliber": row["caliber"], "filed": row["filed_date"],
+                           "says": rec["status"].lower()} for row, rec in nrep["disapproved"]]
+    for key, what in (("correction", "returned for correction: open it in eForms to see what ATF wants (nothing changed here)"),
+                      ("unsure", "not approved in eForms, but its dates don't show whether that's this filing (nothing changed here)")):
+        out["notes"] += [f"{row['serial_number']}: {what}" for row, _ in nrep[key]]
+    irep = atf.in_process_report(submitted, atf.load_rows())
+    todo = irep["unknown"] + [rec for _row, rec in irep["queued"]]
+    for rec in irep["unknown"]:
+        f = atf._in_process_fields(rec)
+        out["in_process"].append({"serial": rec["serial"], "caliber": f["caliber"], "length": f["overall_length"],
+                                  "filed": f["filed_date"], "here": "not in your records"})
+    for row, rec in irep["queued"]:
+        f = atf._in_process_fields(rec)
+        out["in_process"].append({"serial": rec["serial"], "caliber": f["caliber"], "length": f["overall_length"], "filed": f["filed_date"],
+                                  "here": "queued: filing it would file it twice" if row["status"] == "" else "disapproved"})
+    out["notes"] += [f"{row['serial_number']}: pending here and in process on eForms, so it was submitted: use Resolve "
+                     "and choose It was filed." for row, _ in irep["pending"]]
+    if irep["other"]:
+        out["notes"].append(f"{len(irep['other'])} other NFA item(s) in process that aren't in your queue: listed once approved.")
+    job.add("report", report=out)
+    recorded = []
+    if todo:
+        serials = [r["serial"] for r in todo]
+        names = ", ".join(serials[:6]) + (", …" if len(serials) > 6 else "")
+        if _yes(job, f"Record the {len(todo)} item(s) already submitted on eForms ({names}) as filed?"):
+            try:
+                recorded = atf.record_in_process(todo)
+            except Exception as e:
+                out["alerts"].append(f"Couldn't record them: {str(e).splitlines()[0]}")
+        elif irep["queued"]:
+            out["alerts"].append("Not recorded. The queued ones are still queued: remove them or File would submit them again.")
+    out["waiting"] = [r["serial_number"] for r in atf.approval_report(records, atf.load_rows(), atf.load_trust())["waiting"]
+                      if r["serial_number"] not in marked]
+    out["alerts"] += ([f"serial {s} is on more than one approved Form 1" for s in rep["duplicates"]]
+                      + [f"serial {s} is on more than one submitted/in process Form 1 (filed twice? see eForms)" for s in irep["duplicates"]]
+                      + problems + more)
+    if rep["unknown"]:
+        serials = [r["serial"] for r, _ in rep["unknown"]]
+        names = ", ".join(serials[:6]) + (", …" if len(serials) > 6 else "")
+        if _yes(job, f"Add the {len(serials)} approved suppressor(s) that aren't in your records ({names}) to your inventory?"):
+            more_updated, added = atf.apply_approvals(records, import_unknown=True)
+            updated += more_updated
+    new_nfa = atf.record_sbrs(records)
+    misread = atf.drop_misread_nfa(records)
+    if atf.server_settings():
+        sent = atf.send_approval_pdfs(records)
+        if sent:
+            out["lines"].append(f"{sent} approval PDF(s) saved on your server.")
+    if marked:
+        out["lines"].append(f"{len(marked)} marked disapproved. Find out why first (eForms has ATF's letter), fix it, then file them again.")
+    if updated or added:
+        out["lines"].append(f"Inventory updated: {len(updated)} approval(s) recorded, {len(added)} suppressor(s) added.")
+    if recorded:
+        out["lines"].append(f"{len(recorded)} item(s) in process on eForms recorded as filed: they wait for approval here.")
+    if new_nfa:
+        out["lines"].append(f"{atf.nfa_label(atf.load_sbrs())}: {new_nfa} added.")
+    if misread:
+        out["lines"].append(f"{misread} suppressor(s) that an older version listed as other NFA items were taken off that list.")
+    return out
+
+
+def resolve(body):
+    """A pending row (Sign & Submit clicked, confirmation not seen), after the user checked the eForms dashboard."""
+    serial = str(body.get("serial") or "")
+    rows = atf.load_rows()
+    row = next((r for r in rows if r["serial_number"].upper() == serial.upper()), None)
+    if row is None or row["status"] != "pending":
+        raise Refused(f"{serial} isn't pending")
+    if body.get("filed"):
+        num = str(body.get("number") or "").strip()
+        if not num.isdigit():
+            raise Refused("Application number: digits only (it's on the eForms dashboard)")
+        atf.resolve_pending(row["serial_number"], num)
+        return {"msg": f"{row['serial_number']} marked filed (#{ui.short(num)})"}
+    atf.resolve_pending(row["serial_number"])
+    return {"msg": f"{row['serial_number']} is back in the queue"}
+
+
+NFA_KINDS = {"SHORT BARRELED RIFLE": "CALIBER", "SHORT BARRELED SHOTGUN": "GAUGE", "ANY OTHER WEAPON": "CALIBER"}
+
+
+def add_nfa(body):
+    """Queue one SBR / SBS / AOW made from a receiver that already has a serial (the menu's add_nfa_flow)."""
+    why = atf.nfa_server_problem()
+    if why:
+        raise Refused(f"Can't add an SBR or other NFA item: {why}")
+    kind = str(body.get("type") or "")
+    if kind not in NFA_KINDS:
+        raise gui_settings.FieldErrors({"type": "Pick the type"})
+    errors, row = {}, {"type": kind, "unit": NFA_KINDS[kind], "status": ""}
+    taken = {r["serial_number"].upper() for r in atf.load_rows()}
+    for key in ("serial_number", "mfr_name", "mfr_address", "mfr_country", "model", "caliber", "barrel_length", "overall_length", "description"):
+        v = str(body.get(key) or "").strip()
+        row[key] = v if key in ("serial_number", "caliber", "barrel_length", "overall_length") else v.upper()
+        if not v and key != "description":
+            errors[key] = "Required"
+    if row["serial_number"] and row["serial_number"].upper() in taken:
+        errors["serial_number"] = "That serial is already in your list"
+    one = ui._one_caliber(row["caliber"]) if row["caliber"] else True
+    if one is not True:
+        errors["caliber"] = one
+    for key in ("barrel_length", "overall_length"):
+        if row[key] and ui._inches(row[key]) is not True:
+            errors[key] = "A number of inches, e.g. 10.5"
+    if len(row["description"]) > 120:
+        errors["description"] = "120 characters max"
+    photo = body.get("photo") or {}
+    if photo.get("token"):
+        try:
+            name = gui_settings._staged(photo["token"])[1]
+            if Path(name).suffix.lower() not in (".jpg", ".jpeg", ".png", ".pdf"):
+                errors["photo"] = "A JPG, PNG or PDF"
+        except ValueError as e:
+            errors["photo"] = str(e)
+    if errors:
+        raise gui_settings.FieldErrors(errors)
+    row["photo"] = gui_settings._keep_file(photo["token"]) if photo.get("token") else ""
+    probs = atf.nfa_row_problems(row)
+    if probs:
+        raise Refused("; ".join(probs))
+    atf.add_queued([row])
+    return {"added": row["serial_number"], "kind": atf.nfa_short(kind)}
 
 
 JOB = Job()
@@ -422,7 +600,8 @@ def make_handler(key, port_ref, stop):
             routes = {"/api/settings": gui_settings.save,
                       "/api/template-read": lambda b: gui_settings.read_template(b.get("token"), bool(b.get("person"))),
                       "/api/add": add_suppressors, "/api/preview": preview_serials, "/api/prepare": prepare,
-                      "/api/file": JOB.start, "/api/answer": lambda b: (JOB.answer(b.get("id"), b.get("text")), {"ok": True})[1],
+                      "/api/file": JOB.start, "/api/approvals": JOB.start_approvals, "/api/resolve": resolve,
+                      "/api/add-nfa": add_nfa, "/api/answer": lambda b: (JOB.answer(b.get("id"), b.get("text")), {"ok": True})[1],
                       "/api/open": lambda b: JOB.open_file(b.get("key")), "/api/quit": lambda b: _quit(stop)}
             fn = routes.get(url.path)
             if fn is None:

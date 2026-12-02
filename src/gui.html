@@ -176,7 +176,8 @@ async function home() {
   }
   if (S.problem) top.push(h("div", { class: "banner bad" }, S.problem));
   if (c.pending) top.push(h("div", { class: "banner warn" }, h("b", {}, plural(c.pending, "Form 1 is", "Form 1s are") + " pending: "),
-    "Sign & Submit was clicked but the confirmation wasn't seen. Check the eForms dashboard, then use Resolve a pending row in the menu version."));
+    "Sign & Submit was clicked but the confirmation wasn't seen. Check the eForms dashboard, then tell the helper what happened. ",
+    h("button", { onclick: resolveScreen }, "Resolve")));
   if (c.disapproved) top.push(h("div", { class: "banner bad" }, h("b", {}, plural(c.disapproved, "Form 1", "Form 1s") + " disapproved by ATF. "),
     "Fix why, then file again (menu version: Advanced > Re-file)."));
   if (S.server && !S.server.online) top.push(h("div", { class: "banner warn" }, "Your inventory server can't be reached: this is the last data seen" + (S.server.seen ? ` (${S.server.seen})` : "") + ", read-only."));
@@ -190,7 +191,9 @@ async function home() {
   const actions = h("div", { class: "actions" },
     h("button", { class: "primary big", onclick: addScreen, disabled: S.server && !S.server.online }, "+ Add suppressors"),
     h("button", { class: "gold big", onclick: pickScreen, disabled: !canFile },
-      S.queued.length ? `File ${plural(S.queued.length, "queued item")}` : "Nothing queued to file"));
+      S.queued.length ? `File ${plural(S.queued.length, "queued item")}` : "Nothing queued to file"),
+    h("button", { class: "big", onclick: approvalsScreen, disabled: !S.setup || (S.server && !S.server.online) }, "Check approvals"),
+    h("button", { class: "big", onclick: nfaScreen, disabled: S.server && !S.server.online }, "+ SBR / SBS / AOW"));
   const waits = S.waits ? h("p", { class: "muted small" },
     `Filed → approved: median ${S.waits.median} days, average ${S.waits.average}` +
     (S.waits.shortest !== S.waits.longest ? ` (${S.waits.shortest}–${S.waits.longest})` : "") +
@@ -279,7 +282,7 @@ function addScreen() {
         h("div", {}, h("label", { for: "len" }, "Overall length (inches)"), len, h("div", { class: "hint" }, "e.g. 12 or 6.5"))),
       h("div", { class: "actions", style: "margin-top:20px" }, h("button", { class: "primary", onclick: add }, "Add to the queue"),
         h("button", { onclick: home }, "Done")), msg),
-    h("p", { class: "muted small" }, "SBRs, SBSs and AOWs: add them in the menu version for now (Add > An SBR, SBS or AOW)."));
+    h("p", { class: "muted small" }, "An SBR, SBS or AOW made from a receiver? ", h("a", { href: "#", onclick: e => { e.preventDefault(); nfaScreen(); } }, "Add it here"), "."));
   refresh();
   serial.focus();
 }
@@ -350,7 +353,7 @@ async function tick() {
   let v;
   try { v = await api("/api/job?since=" + since); } catch (e) { return; }
   job.events.push(...v.events); since += v.events.length;
-  job.running = v.running; job.result = v.result;
+  job.running = v.running; job.result = v.result; job.kind = v.kind;
   const newQ = v.question ? v.question.id : null;
   if (newQ !== lastQ || v.events.length || !v.running) drawProgress(v.question);
   if (newQ && newQ !== lastQ) beep();
@@ -387,15 +390,19 @@ function drawProgress(q) {
     } else if (e.kind === "error") { closePage("t-bad"); block.append(h("div", { class: "log error" }, "✖ " + e.text)); }
     else if (e.kind === "warn") block.append(h("div", { class: "log warn" }, "⚠ " + e.text));
     else if (e.kind === "ok") block.append(h("div", { class: "log ok" }, "✔ " + e.text));
+    else if (e.kind === "report") closePage("t-ok");
     else if (e.kind === "info" && e.text) block.append(h("div", { class: "log info" }, e.text.replace(/\s*\(Ctrl-C stops and logs out\)/, "")));
   });
-  if (!job.running) closePage(job.result && job.result.filed.length ? "t-ok" : "t-ok");
-  out.push(h("h1", {}, job.running ? "Filing…" : "Done"),
+  if (!job.running) closePage("t-ok");
+  const approvals = job.kind === "approvals";
+  const rep = (ev.find(e => e.kind === "report") || {}).report;
+  out.push(h("h1", {}, job.running ? (approvals ? "Checking approvals…" : "Filing…") : "Done"),
     h("p", { class: "sub" }, job.running ? "Keep this page and the black helper window open. The eForms window opens separately: log in there."
       : "The browser has been closed and the helper logged out of eForms."),
     h("div", { class: "card" }, ev.length ? block : h("p", { class: "muted" }, h("span", { class: "spin" }), " Getting ready…")));
+  if (rep) out.push(reportCard(rep));
   if (q) out.push(askBox(q));
-  if (!job.running && job.result) out.push(resultCard(job.result));
+  if (!job.running && job.result) out.push(approvals ? approvalsDone(job.result) : resultCard(job.result));
   show(...out);
   window.scrollTo(0, document.body.scrollHeight);
 }
@@ -416,7 +423,7 @@ function friendly(p) {
   if (/^log in/i.test(p)) return "Log in to eForms in the window that just opened (including the code they send you). " +
     "Wait for the eForms home page, then click below: the helper opens the Form 1 for you.";
   if (/log out and close the browser/i.test(p)) return "All done in eForms. Click Continue to log out and close its window.";
-  const t = p.replace(/,? ?then press Enter\.*\s*$/i, ".").replace(/press Enter/ig, "click Continue").replace(/\.\.\.\s*$/, "");
+  const t = p.replace(/\s*\[(y\/N|Y\/n)\]\s*$/, "").replace(/,? ?then press Enter\.*\s*$/i, ".").replace(/press Enter/ig, "click Continue").replace(/\.\.\.\s*$/, "");
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 function resultCard(r) {
@@ -434,6 +441,113 @@ function resultCard(r) {
   parts.push(h("div", { class: "actions", style: "margin-top:16px" }, h("button", { class: "primary", onclick: home }, "Back to my Form 1s")));
   return h("div", { class: "card" }, parts);
 }
+// ---------- check approvals ----------
+function approvalsScreen() {
+  screen = "approvals";
+  show(h("h1", {}, "Check approvals"),
+    h("div", { class: "card" },
+      h("p", {}, "Reads your ", h("b", {}, "approved"), " Form 1s on eForms. ", h("b", {}, "Read-only:"),
+        " it only clicks Search, View Form, View PDF and Go Home. Each approval PDF is saved on this computer, and suppressors are checked against your records by serial (caliber, overall length). SBRs and other types go in their own list."),
+      h("p", {}, "It also looks at forms still in process (so ones you filed by hand can be recorded as filed) and, while forms are waiting, for disapproved or returned ones."),
+      h("p", { class: "muted" }, "The first run fetches every approved form (roughly 10–20 seconds each); later runs only fetch new approvals."),
+      h("div", { class: "actions" }, h("button", { class: "gold big", onclick: async () => {
+        try { await api("/api/approvals", {}); since = 0; job = { events: [] }; progress(false); }
+        catch (e) { alert(e.message); } } }, "Open the browser"), h("button", { class: "big", onclick: home }, "Back"))));
+}
+function miniTable(rows, cols) {
+  return h("table", { class: "reads", style: "margin-left:0;width:100%" }, h("thead", {}, h("tr", {}, cols.map(c => h("th", {}, c[0])))),
+    h("tbody", {}, rows.map(r => h("tr", {}, cols.map(c => h("td", {}, c[1](r)))))));
+}
+function reportCard(r) {
+  const parts = [h("h2", {}, "What eForms shows"),
+    h("p", {}, `${plural(r.count, "approved Form 1")}: ${plural(r.suppressors, "suppressor")}` + (r.nfa ? `, ${r.nfa}` : "") +
+      (r.unread ? `; ${r.unread} with a type that couldn't be read (not recorded)` : ""))];
+  const appr = [["Serial", x => h("b", {}, x.serial)], ["Caliber", x => x.caliber], ["Length", x => x.length], ["Approved", x => x.approved],
+    ["Notes", x => x.notes ? h("span", { class: "t-bad" }, x.notes) : h("span", { class: "t-ok" }, "✔")]];
+  if (r.matched.length) parts.push(h("h3", {}, `Approved, matches your records (${r.matched.length})`), miniTable(r.matched, appr));
+  if (r.differs.length) parts.push(h("h3", { class: "log warn" }, `Approved, check these (${r.differs.length})`), miniTable(r.differs, appr));
+  if (r.unknown.length) parts.push(h("h3", {}, `Approved, NOT in your records (${r.unknown.length})`), miniTable(r.unknown, appr));
+  if (r.disapproved.length) parts.push(h("h3", { class: "t-bad" }, `Disapproved or returned by ATF (${r.disapproved.length})`),
+    miniTable(r.disapproved, [["Serial", x => h("b", {}, x.serial)], ["Caliber", x => x.caliber], ["Filed", x => x.filed], ["eForms says", x => x.says]]));
+  if (r.in_process.length) parts.push(h("h3", {}, `In process on eForms, not filed in your records (${r.in_process.length})`),
+    miniTable(r.in_process, [["Serial", x => h("b", {}, x.serial)], ["Caliber", x => x.caliber], ["Length", x => x.length], ["Filed", x => x.filed],
+      ["Here", x => x.here.startsWith("queued") ? h("b", { class: "t-bad" }, x.here) : x.here]]));
+  for (const n of r.notes) parts.push(h("div", { class: "log warn" }, "⚠ " + n));
+  return h("div", { class: "card" }, parts);
+}
+function approvalsDone(r) {
+  const parts = [h("h2", {}, "Result")];
+  if (r.waiting && r.waiting.length) parts.push(h("p", {}, h("b", {}, `Filed, not approved yet: ${r.waiting.length}`), " (" + r.waiting.slice(0, 12).join(", ") + (r.waiting.length > 12 ? ", …" : "") + ")"));
+  else if (r.waiting) parts.push(h("p", {}, "Filed, not approved yet: 0"));
+  for (const l of r.lines || []) parts.push(h("div", { class: "log ok" }, "✔ " + l));
+  if (r.alerts && r.alerts.length) parts.push(h("div", { class: "banner bad", style: "margin-top:12px" }, h("b", {}, "Look at these"), h("ul", {}, r.alerts.map(a => h("li", {}, a)))));
+  parts.push(h("div", { class: "actions", style: "margin-top:16px" }, h("button", { class: "primary", onclick: home }, "Back to my Form 1s")));
+  return h("div", { class: "card" }, parts);
+}
+
+// ---------- resolve a pending row ----------
+async function resolveScreen() {
+  await load();
+  screen = "resolve";
+  const cards = S.pending.map(serial => {
+    const num = h("input", { type: "text", placeholder: "Application number (digits)", autocomplete: "off" });
+    const msg = h("div");
+    const send = async body => { try { const r = await api("/api/resolve", body); msg.replaceChildren(h("div", { class: "okline" }, "✔ " + r.msg)); setTimeout(() => { if (screen === "resolve") resolveScreen(); }, 900); }
+      catch (e) { msg.replaceChildren(h("div", { class: "err" }, "✖ " + e.message)); } };
+    return h("div", { class: "card" }, h("h2", {}, serial),
+      h("p", {}, "Find ", h("b", {}, serial), " on the eForms dashboard. Is it there as submitted?"),
+      h("div", { class: "row2" }, h("div", {}, h("label", {}, "Yes, it was filed"), num,
+          h("div", { style: "margin-top:10px" }, h("button", { class: "gold", onclick: () => send({ serial, filed: true, number: num.value }) }, "It was filed"))),
+        h("div", {}, h("label", {}, "No, it isn't there"), h("p", { class: "muted small", style: "margin:0 0 10px" }, "Puts it back in the queue to file again."),
+          h("button", { onclick: () => { if (confirm(`Put ${serial} back in the queue? Only if it's NOT on the eForms dashboard: filing it again would file it twice.`)) send({ serial, filed: false }); } }, "It was NOT filed"))),
+      msg);
+  });
+  show(h("h1", {}, "Resolve pending Form 1s"),
+    h("p", { class: "sub" }, "Pending means Sign & Submit was clicked but the helper never saw eForms' confirmation. Check the eForms dashboard before choosing."),
+    ...(cards.length ? cards : [h("p", { class: "muted" }, "Nothing is pending.")]), h("button", { onclick: home }, "Back"));
+}
+
+// ---------- add an SBR / SBS / AOW ----------
+function nfaScreen() {
+  screen = "nfa";
+  REG = {};
+  const o = { type: "SHORT BARRELED RIFLE", mfr_country: "UNITED STATES" };
+  const kinds = [["SHORT BARRELED RIFLE", "Short barreled rifle (SBR)"], ["SHORT BARRELED SHOTGUN", "Short barreled shotgun (SBS)"], ["ANY OTHER WEAPON", "Any other weapon (AOW)"]];
+  const unit = h("span");
+  const typeSel = field("type", "Type", h("select", { onchange: e => { o.type = e.target.value; unit.textContent = o.type.includes("SHOTGUN") ? "Gauge" : "Caliber"; } },
+    kinds.map(([v, t]) => h("option", { value: v }, t))));
+  unit.textContent = "Caliber";
+  const msg = h("div");
+  const save = async () => {
+    for (const r of Object.values(REG)) { r.err.classList.add("hide"); r.w.classList.remove("bad"); }
+    msg.replaceChildren();
+    const r = await fetch("/api/add-nfa", { method: "POST", headers: { "X-Key": KEY, "Content-Type": "application/json" }, body: JSON.stringify(o) });
+    let d = {}; try { d = await r.json(); } catch (e) {}
+    if (!r.ok) {
+      for (const [k, m] of Object.entries(d.fields || {})) { const g = REG[k]; if (g) { g.err.textContent = m; g.err.classList.remove("hide"); g.w.classList.add("bad"); } }
+      return msg.replaceChildren(h("div", { class: "err" }, "✖ " + (d.fields ? "Fix the boxes marked in red. Nothing was added." : d.error)));
+    }
+    show(h("h1", {}, "Added"), h("div", { class: "banner good" }, `✔ ${d.added} (${d.kind}) is in the queue. File it like a suppressor.`),
+      h("div", { class: "actions" }, h("button", { class: "primary big", onclick: home }, "Back to my Form 1s"), h("button", { class: "big", onclick: nfaScreen }, "Add another")));
+  };
+  show(h("h1", {}, "Add an SBR, SBS or AOW"),
+    h("div", { class: "banner info" }, "Have the receiver in front of you (or a clear photo of its markings). Everything comes from its markings: the manufacturer's name, city and state; the model and serial exactly as engraved; ONE caliber (a receiver marked MULTI: the caliber you'll build in). When you file, the helper finds the manufacturer in eForms' list by name; if it isn't sure which one, it asks you on the filing screen."),
+    h("div", { class: "card" }, typeSel,
+      txt(o, "serial_number", "serial_number", "Serial number (exactly as engraved)"),
+      h("div", { class: "row2" }, txt(o, "mfr_name", "mfr_name", "Manufacturer's name as marked", { ph: "e.g. AERO PRECISION" }),
+        txt(o, "mfr_address", "mfr_address", "Manufacturer's city and state as marked", { ph: "e.g. TACOMA, WA" })),
+      h("div", { class: "row2" }, txt(o, "mfr_country", "mfr_country", "Manufacturer's country"),
+        txt(o, "model", "model", "Model as engraved", { hint: "None marked: the maker's model name, or N/A" })),
+      h("div", { class: "row2" }, field("caliber", null, h("div", {}, h("label", {}, unit, " (one only)"),
+          h("input", { type: "text", autocomplete: "off", placeholder: "e.g. 5.56 or 12", oninput: e => o.caliber = e.target.value }))),
+        txt(o, "barrel_length", "barrel_length", "Barrel length (inches)", { hint: "Bolt closed, rod down the muzzle to the bolt face. A pinned-and-welded muzzle device counts; a screw-on one doesn't." })),
+      txt(o, "overall_length", "overall_length", "Overall length (inches, stock fully extended)"),
+      txt(o, "description", "description", "Description (optional, 120 characters max)", { hint: "Receiver marked MULTI: type RECEIVER MARKED MULTI. Marked with one caliber: leave blank." }),
+      filePick(o, "photo", "photo", "Photo of the receiver's markings (optional; JPG, PNG or PDF up to 3 MB)", "any"),
+      h("p", { class: "muted small" }, "When you file, each 5320.23 gets this type, manufacturer and model in items 4a–4c."),
+      h("div", { class: "actions" }, h("button", { class: "gold big", onclick: save }, "Add it to the queue"), h("button", { class: "big", onclick: home }, "Cancel")), msg));
+}
+
 // ---------- settings (setup) ----------
 let V = null, F = null, REG = {}, WEL = null;
 function getp(o, path) { return path.split(".").reduce((a, k) => (a == null ? undefined : a[k]), o); }

@@ -144,7 +144,7 @@ def test_file_one_through_the_fake_portal(configured, app, portal):
     assert any("Log in" in q for q in asked) and any("log out" in q for q in asked)
     assert "DOE" not in json.dumps(events).upper()                       # the trust name is checked, never shown
     assert not [e for e in events if e["kind"] == "step"]                # portal actions carry personal values
-    assert app("/api/state")[1]["job"] == {"id": app.job.id, "running": False}
+    assert app("/api/state")[1]["job"] == {"id": app.job.id, "running": False, "kind": "file"}
 
 
 def test_a_mismatch_stops_before_submitting(configured, app, portal):
@@ -183,3 +183,57 @@ def test_branding_only_in_brand():
 def test_logo_comes_with_the_brand(configured, app):
     b = app("/api/state")[1]["brand"]
     assert b["logo"].startswith("data:image/png;base64,")                 # the page loads nothing from elsewhere
+
+
+# ---------- stage 3: check approvals, resolve, SBRs ----------
+from test_approvals import FORMS, dashboard  # noqa: E402,F401  (the fake eForms dashboard)
+
+
+def test_check_approvals_in_the_window(configured, app, dashboard):
+    queue(("T201", "22", "filed", "1"), ("T204", "22", "filed", "4"))
+    dashboard(FORMS[:5])
+    assert app("/api/approvals", {})[0] == 200
+    asked = []
+    events, result = _run_job(app, lambda q: asked.append(q["prompt"]) or "")   # Enter = the default answer (Yes)
+    rep = next(e["report"] for e in events if e["kind"] == "report")
+    assert rep["count"] == 5 and rep["suppressors"] == 3 and rep["nfa"] == "2 SBRs"
+    assert [r["serial"] for r in rep["matched"]] == ["T201"] and len(rep["unknown"]) == 2
+    assert any("Add the 2 approved suppressor(s)" in a for a in asked)
+    assert any("Inventory updated: 1 approval(s) recorded, 2 suppressor(s) added" in l for l in result["lines"])
+    assert result["waiting"] == ["T204"]
+    assert "DOE" not in json.dumps(events).upper() + json.dumps(result).upper()
+    rows = {r["serial_number"]: r for r in atf.load_rows()}
+    assert rows["T201"]["status"] == "approved" and len(rows) == 4
+
+
+def test_check_approvals_no_keeps_unknown_out(configured, app, dashboard):
+    dashboard(FORMS[:5])
+    app("/api/approvals", {})
+    _run_job(app, lambda q: "n" if "Add the" in q["prompt"] else "")
+    assert atf.load_rows() == []
+
+
+def test_resolve_a_pending_row(configured, app):
+    queue(("P1", "9", "pending"), ("P2", "9", "pending"), ("Q1", "9"))
+    assert app("/api/state")[1]["pending"] == ["P1", "P2"]
+    assert app("/api/resolve", {"serial": "P1", "filed": True, "number": "12ab"})[0] == 400
+    assert app("/api/resolve", {"serial": "Q1", "filed": False})[0] == 400                 # not pending
+    assert app("/api/resolve", {"serial": "P1", "filed": True, "number": "123456789"})[1]["msg"] == "P1 marked filed (#…6789)"
+    assert app("/api/resolve", {"serial": "P2", "filed": False})[1]["msg"] == "P2 is back in the queue"
+    rows = {r["serial_number"]: r for r in atf.load_rows()}
+    assert (rows["P1"]["status"], rows["P1"]["application_number"], rows["P2"]["status"]) == ("filed", "123456789", "")
+
+
+SBR = {"type": "SHORT BARRELED RIFLE", "serial_number": "XYZ123", "mfr_name": "Aero Precision", "mfr_address": "Tacoma, WA",
+       "mfr_country": "UNITED STATES", "model": "M4E1", "caliber": "5.56", "barrel_length": "10.3", "overall_length": "30",
+       "description": ""}
+
+
+def test_add_an_sbr(configured, app):
+    status, r = app("/api/add-nfa", {**SBR, "caliber": "MULTI", "barrel_length": "short", "model": ""})
+    assert status == 400 and set(r["fields"]) == {"caliber", "barrel_length", "model"} and atf.load_rows() == []
+    status, r = app("/api/add-nfa", SBR)
+    assert status == 200 and r == {"added": "XYZ123", "kind": "SBR"}
+    row = atf.load_rows()[0]
+    assert atf.is_nfa_row(row) and row["mfr_name"] == "AERO PRECISION" and row["unit"] == "CALIBER" and atf.nfa_row_problems(row) == []
+    assert app("/api/add-nfa", SBR)[1]["fields"] == {"serial_number": "That serial is already in your list"}

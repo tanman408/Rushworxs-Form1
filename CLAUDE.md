@@ -57,6 +57,9 @@ Files: the browser sends bytes, not paths: POST `/api/upload?kind=` (raw body, k
 menu names them), staging emptied. Save checks everything first (`FieldErrors` {field: message}, nothing written),
 updates trust.yaml in place (keys it doesn't show are kept), first run = disclaimer + the RareBreed question.
 Tests: `tests/test_gui_settings.py`, browser runs in `tests/test_gui_page.py`.
+Stage 3 (2026-12-01): `gui.approvals_run(job)` = ui.approvals_flow (Job kind "approvals"; a `report` event, its two
+questions via `job.ask` "[Y/n]" = Yes/No buttons), `gui.resolve` (/api/resolve), `gui.add_nfa` (/api/add-nfa, the
+markings photo kept in data/files). `Job._launch(kind, target)`: one eForms run at a time, whatever the kind.
 
 ## Commands
 `./atf` with no arguments opens the menu. `./atf <command> ...` (= `.venv/bin/python src/atf.py <command> ...`) is the

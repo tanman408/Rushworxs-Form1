@@ -20,6 +20,10 @@ changed. Without Git, download the new release's ZIP and copy your `data`, `form
   CLEO, firearm, your files (picked with a normal file picker; the helper keeps its own copy in `data/files`),
   supporting documents and the trust's other responsible persons. Anything missing or wrong is marked in red and
   nothing is saved until it's all right. Settings this page doesn't show are kept as they are.
+- **Window version, stage 3:** **Check approvals** (the same read-only run as the menu: what eForms shows, the
+  tables, and Yes/No buttons for recording forms filed by hand and adding approved ones you didn't have),
+  **Resolve** for a pending Form 1 (It was filed + the application number, or It was NOT filed), and
+  **+ SBR / SBS / AOW** (everything from the receiver's markings, with an optional photo of them).
 
 ## 1.7.1 (2026-11-29)
 
