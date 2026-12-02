@@ -68,6 +68,17 @@ open `rowScreen`, More… tiles. `later(fn, ms)` in gui.html = a delayed refresh
 happened since (a stale one once pulled the user back to the previous item). Menu-only still: preview, re-date,
 CLEO copy settings, backups, inventory server, phone page, capture.
 
+## Downloads (Rushworxs, 2026-12-01)
+`.github/workflows/release.yml` runs when a release is published (or by hand with a tag): checks the tag = `v` +
+`__version__`, makes `Rushworxs-Form1-Helper.zip` (`git archive`, folder "Rushworxs Form 1 Helper", exec bits kept)
+and `Rushworxs-Form1-Setup.exe` (Inno Setup 6, `installer/setup.iss`: per-user, no admin, %LOCALAPPDATA%\Programs,
+runs `install.cmd --no-pause` (skips only the success pause), Start menu + optional desktop shortcut to the .cmd
+launcher with `brand/icon.ico`, uninstall removes .venv/.uv/.update-backup/.browser-profile and KEEPS data/forms/out;
+unsigned = SmartScreen "More info > Run anyway"), smoke-tests a silent install + uninstall, and attaches both to the
+release. Fixed names, so `releases/latest/download/<name>` always works (README "Start here", `START HERE.txt`). An
+installed copy has no .git, so the updater uses its ZIP path. The launchers check `import yaml, fitz, playwright` and
+run the installer when that fails (a half-finished install used to look installed).
+
 ## Commands
 `./atf` with no arguments opens the menu. `./atf <command> ...` (= `.venv/bin/python src/atf.py <command> ...`) is the
 plain CLI, kept for debugging/scripting:

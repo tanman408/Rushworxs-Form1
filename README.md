@@ -16,7 +16,32 @@ submission.
 Currently supports: a trust with one or more responsible persons (U.S. citizens), or yourself as an individual
 (U.S. citizen); suppressors (Form 1); on a Mac or Windows PC.
 
-**Contents:** [What it looks like](#what-it-looks-like) ·
+## Start here
+
+**Windows:** download **[Rushworxs-Form1-Setup.exe](https://github.com/tanman408/rushworxs-form1/releases/latest/download/Rushworxs-Form1-Setup.exe)**
+and double-click it.
+1. If Windows says **"Windows protected your PC"**, click **More info**, then **Run anyway** (the installer isn't
+   signed with a paid certificate yet).
+2. Click **Next** until it's done. It gets everything the helper needs by itself (a few minutes; no admin password,
+   nothing to install first).
+3. Open **Rushworxs Form 1 Helper** from the Start menu (or the desktop). It opens in your web browser; leave the
+   small black window open while you use it.
+
+**Mac:** download **[Rushworxs-Form1-Helper.zip](https://github.com/tanman408/rushworxs-form1/releases/latest/download/Rushworxs-Form1-Helper.zip)**,
+double-click it to unzip, and drag the **Rushworxs Form 1 Helper** folder somewhere outside iCloud Drive (your home
+folder is fine).
+1. Right-click **Rushworxs Form 1 Helper.command** > **Open** > **Open** (Mac asks the first time for files from the
+   internet; if there's no Open button: System Settings > Privacy & Security > **Open Anyway**).
+2. The first time it sets itself up (a few minutes in a Terminal window), then opens in your web browser. Leave the
+   Terminal window open while you use it.
+
+**Then:** the helper walks you through setup (see [Before you start](#before-you-start) for what to have ready), and
+**More… > Practice run** fills a Form 1 in eForms without ever submitting it. When a new version is out, the home page
+shows **Update now**; your records are never touched.
+
+Prefer the original menu in a terminal, or Linux? See [Get it](#get-it) and [Install](#install-once) below.
+
+**Contents:** [Start here](#start-here) · [What it looks like](#what-it-looks-like) ·
 Getting set up: [Before you start](#before-you-start), [Get it](#get-it), [Install](#install-once),
 [Your 5320.23 template](#making-your-532023-template-once-trusts-only),
 [Other responsible persons](#other-responsible-persons-trusts), [CLEO copies](#cleo-copies-optional),
@@ -78,12 +103,15 @@ compares them with your records) and **Check my setup**. Your inventory on your 
   generator's CLEO copy of your 5320.23 template, for the [CLEO packets](#cleo-copies-optional).
 
 ### Get it
+- **Windows installer** (simplest): see [Start here](#start-here). It installs to
+  `%LOCALAPPDATA%\Programs\Rushworxs Form 1 Helper` (Start menu: **Rushworxs Form 1 Helper folder** opens it); your
+  records live there and stay when you update, reinstall or uninstall. The menu version runs there too: `atf.cmd`.
 - **With Git** (Mac: built in; Windows: install https://git-scm.com/download/win):
   `git clone https://github.com/tanman408/rushworxs-form1.git`.
-- **Without Git:** download the ZIP of the latest release from https://github.com/tanman408/rushworxs-form1/releases and
-  unzip it.
+- **Without Git:** download [Rushworxs-Form1-Helper.zip](https://github.com/tanman408/rushworxs-form1/releases/latest/download/Rushworxs-Form1-Helper.zip)
+  (the newest release) and unzip it.
 
-**Updates:** when a new version is out, the home screen says so and the menu offers **⬆ Update to version …**. It
+**Updates:** when a new version is out, the home screen says so: **Update now** in the window version, **⬆ Update to version …** in the menu. It
 shows what's new, asks, and then updates the folder itself: with Git it moves to the released version, without Git
 it downloads the release from GitHub and replaces the program files (the old ones are kept in `.update-backup`). Your
 `data`, `forms` and `out` folders are never touched, new Python packages are installed if needed, and the menu

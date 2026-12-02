@@ -7,28 +7,38 @@ To update: from the next version on, the menu offers **⬆ Update to version …
 Git, `git pull` in the folder, then run `./install.sh` (Windows: `.\install.cmd`) again in case the requirements
 changed. Without Git, download the new release's ZIP and copy your `data`, `forms` and `out` folders into the new copy.
 
-## Unreleased (Rushworxs)
+## 1.8.0 (2026-12-01): Rushworxs Form 1 Helper
+
+The first release from [Rushworxs](https://rushworxs.com), based on SK360's eforms-form1 1.7.1 (MIT). Updating from
+1.7.1 with **⬆ Update to version …** keeps everything you have.
 
 ### New
-- **Window version (stage 1):** double-click **Rushworxs Form 1 Helper.cmd** (Windows) or **Rushworxs Form 1
-  Helper.command** (Mac), or run `./atf gui`. It opens in your browser, on this computer only: your Form 1s at a
-  glance, **Add suppressors**, and **File** with a live screen (each page ticked off, the read-back checks, a "your
-  turn" box for the emailed code and PIN, and buttons for the helper's questions). Setup, Check approvals, SBRs and
-  the other menus are still in the menu version (`./atf`) for now. Not yet tested on a real eForms filing.
-- **Window version, stage 2: setup and Settings in the window.** One page with everything the menu's setup asks:
-  pick your signed 5320.23 and it fills in what it can read (never the SSN), then you, questions 11 (individuals),
-  CLEO, firearm, your files (picked with a normal file picker; the helper keeps its own copy in `data/files`),
-  supporting documents and the trust's other responsible persons. Anything missing or wrong is marked in red and
-  nothing is saved until it's all right. Settings this page doesn't show are kept as they are.
-- **Window version, stage 3:** **Check approvals** (the same read-only run as the menu: what eForms shows, the
-  tables, and Yes/No buttons for recording forms filed by hand and adding approved ones you didn't have),
-  **Resolve** for a pending Form 1 (It was filed + the application number, or It was NOT filed), and
-  **+ SBR / SBS / AOW** (everything from the receiver's markings, with an optional photo of them).
-- **Window version, stage 4:** click any row in your list to open it: change or remove a queued one (or do a
-  **practice run** with it: filled in eForms, never submitted), open an approved one's PDF and mark it built, or
-  **re-file** a disapproved one (an extra tick for that; a filed one warns it makes a second application).
-  **More…**: Make CLEO packets, Practice run, Which serial for a build?, Mark builds, Export to Excel, Settings.
-  **Update now** on the home screen when a new version is out.
+- **Windows installer:** [Rushworxs-Form1-Setup.exe](https://github.com/tanman408/rushworxs-form1/releases/latest/download/Rushworxs-Form1-Setup.exe).
+  Double-click, Next, done: it gets Python and the browser by itself (no admin password), and puts **Rushworxs Form 1
+  Helper** in the Start menu (and on the desktop if you like). Not signed yet, so Windows shows "Windows protected your
+  PC" the first time: **More info > Run anyway**. Uninstalling keeps your records. Mac:
+  [Rushworxs-Form1-Helper.zip](https://github.com/tanman408/rushworxs-form1/releases/latest/download/Rushworxs-Form1-Helper.zip)
+  with a **START HERE** file inside.
+- **A window version, no terminal needed.** Double-click **Rushworxs Form 1 Helper** (`.cmd` on Windows, `.command`
+  on a Mac; or `./atf gui`). It opens in your web browser, on this computer only, and does what the menu does:
+  - **Setup and Settings on one page.** Pick your signed 5320.23 and it fills in what it can read (never the SSN);
+    then you, questions 11 (individuals), CLEO, firearm, your files (a normal file picker; the helper keeps its own
+    copy in `data/files`), supporting documents and the trust's other responsible persons. Anything missing or wrong
+    is marked in red and nothing is saved until it's all right.
+  - **Add suppressors** (one or a run; the next serial counts up by itself, switch it off if you don't want it),
+    **+ SBR / SBS / AOW**, and **File** with a live screen: each page ticked off, the read-back checks, a "your turn"
+    box for the emailed code and PIN, and Yes/No buttons for the helper's questions.
+  - **Check approvals**, **Resolve** a pending Form 1, and click any row to open it: change or remove a queued one,
+    do a **practice run** with it (filled in eForms, never submitted), open an approved one's PDF, mark it built, or
+    **re-file** a disapproved one.
+  - **More…**: Make CLEO packets, Practice run, Which serial for a build?, Mark builds, Export to Excel, Settings.
+  - **Update now** on the home page when a new version is out.
+  - Still only in the menu version (`./atf` or `atf.cmd`): preview steps, re-date a 5320.23, CLEO copy settings,
+    backups, the inventory server, the phone page and capturing portal pages.
+
+### Tested
+- Everything in the window version against a fake eForms in automated tests on Windows and Linux. **Not yet tested on
+  a real eForms filing**: do a practice run first.
 
 ## 1.7.1 (2026-11-29)
 

@@ -8,6 +8,9 @@ rem Testing only: ATF_PYTHON=<python> or ATF_NO_UV=1 use the older way straight 
 rem place uv is downloaded from.
 setlocal
 cd /d "%~dp0"
+rem --no-pause: the Windows Setup runs this; it skips the pause after a SUCCESSFUL install (a failure still pauses).
+set "NOPAUSE="
+if /i "%~1"=="--no-pause" set "NOPAUSE=1"
 
 rem Tested Pythons: 3.9 - 3.14. A brand-new Python (e.g. 3.15 in its first months) has no ready-built PyYAML etc.
 rem yet, and pip then needs a C++ compiler, so it is never picked unless ATF_PYTHON names it.
@@ -90,6 +93,7 @@ if not exist forms mkdir forms
 echo.
 echo Installed. Run .\atf.cmd to set up your trust (first run) and file,
 echo or double-click "Rushworxs Form 1 Helper.cmd" for the window version.
+if defined NOPAUSE exit /b 0
 if not defined CI pause
 exit /b 0
 

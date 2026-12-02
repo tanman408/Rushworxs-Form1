@@ -1,0 +1,77 @@
+# Builds the downloads for each GitHub release and attaches them to it:
+#   Rushworxs-Form1-Setup.exe   Windows installer (Inno Setup; unsigned for now)
+#   Rushworxs-Form1-Helper.zip  the same files as a folder, for Mac (and Windows without the installer)
+# Fixed names, so these links always give the newest release:
+#   https://github.com/tanman408/rushworxs-form1/releases/latest/download/Rushworxs-Form1-Setup.exe
+#   https://github.com/tanman408/rushworxs-form1/releases/latest/download/Rushworxs-Form1-Helper.zip
+# Runs by itself when a release is published; or Actions > release > Run workflow with a tag (e.g. v1.8.0).
+name: release
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build (e.g. v1.8.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+
+      - name: The tag matches the helper's version
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path src\atf.py -Pattern '^__version__ = "([^"]+)"').Matches[0].Groups[1].Value
+          if ("v$v" -ne $env:TAG) { Write-Error "Tag $env:TAG but src/atf.py says $v (bump __version__ first)"; exit 1 }
+          "VERSION=$v" | Out-File -Append $env:GITHUB_ENV
+
+      - name: The folder ZIP (only the program's own files)
+        shell: pwsh
+        run: |
+          git archive --format=zip --prefix="Rushworxs Form 1 Helper/" -o Rushworxs-Form1-Helper.zip $env:TAG
+          Expand-Archive Rushworxs-Form1-Helper.zip -DestinationPath pkg
+
+      - name: Build Setup.exe
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; if ($LASTEXITCODE -ne 0) { exit 1 } }
+          & $iscc /Q "/DAppVersion=$env:VERSION" "/DSrc=$PWD\pkg\Rushworxs Form 1 Helper" /O"$PWD" installer\setup.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-Item Rushworxs-Form1-Setup.exe
+
+      - name: Try it like a user would (silent install, helper starts, uninstall keeps records)
+        shell: pwsh
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\Rushworxs Form 1 Helper"
+          Start-Process -Wait .\Rushworxs-Form1-Setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER'
+          & "$dir\.venv\Scripts\python.exe" -c "import yaml, fitz, playwright, sys; print(sys.version)"
+          if ($LASTEXITCODE -ne 0) { Write-Error "install.cmd didn't finish inside Setup"; exit 1 }
+          & "$dir\.venv\Scripts\python.exe" "$dir\src\atf.py" --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Rushworxs Form 1 Helper.lnk")) { Write-Error "no Start menu shortcut"; exit 1 }
+          New-Item -ItemType Directory -Force "$dir\data" | Out-Null
+          "keep me" | Out-File "$dir\data\keep.txt"
+          Start-Process -Wait "$dir\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
+          if (-not (Test-Path "$dir\data\keep.txt")) { Write-Error "uninstall removed the records"; exit 1 }
+          if (Test-Path "$dir\.venv") { Write-Error "uninstall left .venv"; exit 1 }
+          "ok"
+
+      - name: Attach to the release
+        shell: pwsh
+        run: |
+          gh release upload $env:TAG Rushworxs-Form1-Setup.exe Rushworxs-Form1-Helper.zip --clobber
+          if ($LASTEXITCODE -ne 0) { exit 1 }

@@ -1,0 +1,40 @@
+RUSHWORXS FORM 1 HELPER: START HERE
+===================================
+
+Free from Rushworxs (rushworxs.com). Based on eforms-form1 by SK360 (MIT License).
+
+WINDOWS
+-------
+Easiest: use the installer instead of this folder.
+  https://github.com/tanman408/rushworxs-form1/releases/latest/download/Rushworxs-Form1-Setup.exe
+  If Windows says "Windows protected your PC", click "More info", then "Run anyway".
+  Then open "Rushworxs Form 1 Helper" from the Start menu.
+
+Using this folder instead:
+  1. Move this folder somewhere that is NOT synced by OneDrive or Dropbox (Documents and Desktop often are;
+     C:\Users\<you>\Rushworxs Form 1 Helper is fine). It will hold your records.
+  2. Double-click "Rushworxs Form 1 Helper" (the one with the .cmd ending).
+     The first time it sets itself up (a few minutes, black window). Then it opens in your web browser.
+  3. Leave the black window open while you use the helper. Close the helper with Quit on its page.
+
+MAC
+---
+  1. Drag this folder somewhere outside iCloud Drive (your home folder is fine).
+  2. Right-click "Rushworxs Form 1 Helper.command" and choose Open, then Open again.
+     (Mac blocks files from the internet the first time. If there's no Open button: System Settings >
+     Privacy & Security, scroll down, "Open Anyway".)
+  3. The first time it sets itself up (a few minutes, a Terminal window). Then it opens in your web browser.
+     Leave the Terminal window open while you use it.
+
+AFTER THAT
+----------
+  - The first time, the helper walks you through setup: your signed 5320.23 template (trusts), you,
+    your CLEO, your files. Then do a Practice run (More... > Practice run): it fills a Form 1 in eForms
+    and never submits it.
+  - Updates: when a new version is out, the home page says "Version ... is out" with an Update now button.
+    Your records (the data, forms and out folders) are never touched.
+  - Full guide: https://github.com/tanman408/rushworxs-form1#readme
+  - Questions: sales@rushworxs.com
+
+You stay in control: you log in, and you type the emailed code and your PIN for every Form 1.
+The helper never asks for, keeps or types your password, SSN, code or PIN.
