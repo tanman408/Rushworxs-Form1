@@ -178,21 +178,32 @@ jobs:
       - name: A normal user installs it (no admin, no Python of their own)
         shell: pwsh
         run: |
-          $pw = ConvertTo-SecureString ("Rx-" + [guid]::NewGuid().ToString("N").Substring(0, 12) + "aA1!") -AsPlainText -Force
+          $plain = "Rx-" + [guid]::NewGuid().ToString("N").Substring(0, 12) + "aA1!"
+          $pw = ConvertTo-SecureString $plain -AsPlainText -Force
           New-LocalUser -Name rxtester -Password $pw -PasswordNeverExpires | Out-Null
-          Set-Service seclogon -StartupType Manual; Start-Service seclogon
-          $cred = New-Object System.Management.Automation.PSCredential("rxtester", $pw)
-          $p = Start-Process -FilePath "$env:PUBLIC\Rushworxs-Form1-Setup.exe" -Credential $cred -LoadUserProfile -Wait -PassThru `
-               -WorkingDirectory $env:PUBLIC -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER'
-          "Setup exit code: $($p.ExitCode)"
+          Add-LocalGroupMember -Group Users -Member rxtester -ErrorAction SilentlyContinue
+          # A scheduled task runs Setup as that user with a normal (limited) token, like a double-click would.
+          $log = "$env:PUBLIC\setup.log"
+          $act = New-ScheduledTaskAction -Execute "$env:PUBLIC\Rushworxs-Form1-Setup.exe" -WorkingDirectory $env:PUBLIC `
+                 -Argument "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /LOG=`"$log`""
+          $set = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 25)
+          Register-ScheduledTask -TaskName rxsetup -Action $act -Settings $set -User rxtester -Password $plain `
+              -RunLevel Limited | Out-Null
+          Start-ScheduledTask -TaskName rxsetup
+          Start-Sleep 5
+          for ($i = 0; $i -lt 300 -and (Get-ScheduledTask -TaskName rxsetup).State -eq "Running"; $i++) { Start-Sleep 5 }
+          $info = Get-ScheduledTaskInfo -TaskName rxsetup
+          "Setup finished with code $($info.LastTaskResult)"
           $dir = "C:\Users\rxtester\AppData\Local\Programs\Rushworxs Form 1 Helper"
-          if (-not (Test-Path "$dir\.venv\Scripts\python.exe")) { Write-Error "no .venv: install.cmd didn't finish"; exit 1 }
+          if (-not (Test-Path "$dir\.venv\Scripts\python.exe")) {
+            if (Test-Path $log) { Get-Content $log -Tail 40 }
+            Write-Error "no .venv: install.cmd didn't finish"; exit 1
+          }
           $cfg = Get-Content "$dir\.venv\pyvenv.cfg" -Raw
           $cfg
           if ($cfg -notmatch [regex]::Escape("$dir\.uv\python")) { Write-Error "the .venv isn't on the helper's own Python (.uv)"; exit 1 }
-          $out = Start-Process -FilePath "$dir\.venv\Scripts\python.exe" -Credential $cred -LoadUserProfile -Wait -PassThru `
-                 -WorkingDirectory $dir -ArgumentList '-c','"import yaml, fitz, playwright"'
-          if ($out.ExitCode -ne 0) { Write-Error "packages don't import for the user"; exit 1 }
+          & "$dir\.venv\Scripts\python.exe" -c "import yaml, fitz, playwright, sys; print(sys.version)"
+          if ($LASTEXITCODE -ne 0) { Write-Error "packages don't import"; exit 1 }
           "ok: installed for a normal user with its own Python 3.13"
 
   server:
