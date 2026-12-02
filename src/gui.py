@@ -67,6 +67,7 @@ def state():
     except Exception:
         pass
     try:
+        _ensure_inventory()
         rows = atf.load_rows()
         problem = ""
     except Exception as e:  # e.g. the inventory server can't be reached and nothing was seen yet
@@ -452,9 +453,8 @@ def start(port=PORT):
 def prepare_engine():
     """What the menu does once at start, then route the engine's output here."""
     atf.emit, atf.ask = JOB.emit, JOB.ask
+    _ensure_inventory()
     if (atf.DATA / "trust.yaml").exists() and not atf.server_settings():
-        if not atf.SUPP.exists():
-            atf.save_rows([])
         try:
             atf.backfill_filed_dates()
         except Exception:
@@ -464,6 +464,13 @@ def prepare_engine():
     except Exception:
         pass
     return update.check_in_background()
+
+
+def _ensure_inventory():
+    """A new folder has no inventory file yet (the menu makes it during setup): start an empty one."""
+    if not atf.server_settings() and not atf.SUPP.exists():
+        atf.DATA.mkdir(parents=True, exist_ok=True)
+        atf.save_rows([])
 
 
 def main(open_browser=True):

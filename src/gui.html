@@ -123,7 +123,7 @@ async function api(path, body) {
   if (!r.ok) throw new Error(data.error || ("Error " + r.status));
   return data;
 }
-function show(...nodes) { const m = document.getElementById("main"); m.replaceChildren(...nodes, footer()); window.scrollTo(0, 0); }
+function show(...nodes) { const m = document.getElementById("main"); m.replaceChildren(...nodes.flat().filter(n => n != null && n !== false), footer()); window.scrollTo(0, 0); }
 function footer() {
   if (!S) return h("span");
   const b = S.brand;

@@ -63,8 +63,10 @@ def test_home_state_is_screenshot_safe(configured, app):
 
 
 def test_first_run_says_setup_comes_first(sandbox, app):
+    assert not atf.SUPP.exists()                                        # a brand-new folder: no inventory file yet
     s = app("/api/state")[1]
-    assert s["setup"] is False and s["rows"] == []
+    assert s["setup"] is False and s["rows"] == [] and s["problem"] == ""
+    assert atf.SUPP.exists()
 
 
 def test_add_a_run_of_serials(configured, app):
