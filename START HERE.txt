@@ -34,7 +34,7 @@ AFTER THAT
   - Updates: when a new version is out, the home page says "Version ... is out" with an Update now button.
     Your records (the data, forms and out folders) are never touched.
   - Full guide: https://github.com/tanman408/rushworxs-form1#readme
-  - Questions: sales@rushworxs.com
+  - Questions: info@rushworxs.com
 
 You stay in control: you log in, and you type the emailed code and your PIN for every Form 1.
 The helper never asks for, keeps or types your password, SSN, code or PIN.

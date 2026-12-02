@@ -273,9 +273,9 @@ function addScreen() {
     try {
       const r = await api("/api/add", { count: count.value, serial: serial.value, caliber: cal.value, length: len.value });
       const a = r.added;
-      msg.replaceChildren(h("div", { class: "okline" }, "✔ Added " + (a.length === 1 ? a[0] : `${a[0]} – ${a[a.length - 1]} (${a.length} suppressors)`)));
       await load();
       serial.value = autoSerial() ? S.add_defaults.serial : ""; count.value = "1"; refresh(); serial.focus();
+      msg.replaceChildren(h("div", { class: "okline" }, "✔ Added " + (a.length === 1 ? a[0] : `${a[0]} – ${a[a.length - 1]} (${a.length} suppressors)`)));
     } catch (e) { msg.replaceChildren(h("div", { class: "err" }, "✖ " + e.message)); }
   };
   show(h("h1", {}, "Add suppressors"),

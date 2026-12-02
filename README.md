@@ -1,6 +1,6 @@
 # Rushworxs Form 1 Helper (suppressors, filed by a trust or by you as an individual)
 
-*Published free by [Rushworxs](https://rushworxs.com), an FFL/SOT dealer and gunsmith in Mendon, Utah. Based on [eforms-form1](https://github.com/SK360/eforms-form1) by SK360 ([@sk360.3d2a on Instagram](https://www.instagram.com/sk360.3d2a/)), used under the MIT License. Questions: [sales@rushworxs.com](mailto:sales@rushworxs.com).*
+*Published free by [Rushworxs](https://rushworxs.com), an FFL/SOT dealer and gunsmith in Mendon, Utah. Based on [eforms-form1](https://github.com/SK360/eforms-form1) by SK360 ([@sk360.3d2a on Instagram](https://www.instagram.com/sk360.3d2a/)), used under the MIT License. Questions: [info@rushworxs.com](mailto:info@rushworxs.com).*
 
 Fills and submits ATF Form 1s in eForms for suppressors you make, either through your trust (it prepares the 5320.23
 Responsible Person Questionnaire for each one) or as an individual. After a batch it makes the CLEO notification
