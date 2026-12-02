@@ -7,6 +7,13 @@ To update: from the next version on, the menu offers **⬆ Update to version …
 Git, `git pull` in the folder, then run `./install.sh` (Windows: `.\install.cmd`) again in case the requirements
 changed. Without Git, download the new release's ZIP and copy your `data`, `forms` and `out` folders into the new copy.
 
+## 1.8.2 (2026-12-01)
+
+### New
+- The window's footer, the README and START HERE say Rushworxs makes NFA gun trusts: $70, yours to revise yourself
+  any time (amendments included), with free notarization for the buyer. Email sales@rushworxs.com if you're
+  interested. Nothing else changed.
+
 ## 1.8.1 (2026-12-01)
 
 ### Fixed

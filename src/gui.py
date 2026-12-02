@@ -34,7 +34,8 @@ import ui
 import update
 
 BRAND = {"name": "Rushworxs Form 1 Helper", "by": "Rushworxs", "url": "https://rushworxs.com",
-         "credit": "Based on eforms-form1 by SK360 (MIT)"}
+         "credit": "Based on eforms-form1 by SK360 (MIT)",
+         "promo": "Need an NFA gun trust? Ours is $70, yours to revise yourself any time (amendments included), with free notarization for the buyer. Interested? Email", "promo_email": "sales@rushworxs.com"}
 PAGE = Path(__file__).with_name("gui.html")
 LOGO = Path(__file__).resolve().parent.parent / "brand" / "logo.png"  # white on clear, for the dark header (optional)
 

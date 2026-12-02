@@ -2,6 +2,8 @@
 
 *Published free by [Rushworxs](https://rushworxs.com), an FFL/SOT dealer and gunsmith in Mendon, Utah. Based on [eforms-form1](https://github.com/SK360/eforms-form1) by SK360 ([@sk360.3d2a on Instagram](https://www.instagram.com/sk360.3d2a/)), used under the MIT License. Questions: [info@rushworxs.com](mailto:info@rushworxs.com).*
 
+**Need an NFA gun trust?** Rushworxs makes them: $70, yours to revise yourself any time (amendments included), with free notarization for the buyer. Email [sales@rushworxs.com](mailto:sales@rushworxs.com) if you're interested.
+
 Fills and submits ATF Form 1s in eForms for suppressors you make, either through your trust (it prepares the 5320.23
 Responsible Person Questionnaire for each one) or as an individual. After a batch it makes the CLEO notification
 packet to print and mail. It also keeps your inventory: approvals read back from eForms, builds, and a page for your

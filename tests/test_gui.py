@@ -182,6 +182,13 @@ def test_branding_only_in_brand():
     assert "Rushworxs" not in page and "rushworxs" not in page
 
 
+def test_trust_line_comes_with_the_brand(configured, app):
+    """The footer offers our NFA gun trusts (Tanner, Dec 1 2026); the words live in BRAND, not the page."""
+    b = app("/api/state")[1]["brand"]
+    assert "trust" in b["promo"].lower() and b["promo_email"] == "sales@rushworxs.com"
+    assert "b.promo" in gui.PAGE.read_text(encoding="utf-8")
+
+
 def test_logo_comes_with_the_brand(configured, app):
     b = app("/api/state")[1]["brand"]
     assert b["logo"].startswith("data:image/png;base64,")                 # the page loads nothing from elsewhere
