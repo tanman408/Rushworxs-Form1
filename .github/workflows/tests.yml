@@ -182,6 +182,14 @@ jobs:
           $pw = ConvertTo-SecureString $plain -AsPlainText -Force
           New-LocalUser -Name rxtester -Password $pw -PasswordNeverExpires | Out-Null
           Add-LocalGroupMember -Group Users -Member rxtester -ErrorAction SilentlyContinue
+          # A scheduled task with a password needs the "log on as a batch job" right (not given to new users here).
+          $sid = (Get-LocalUser rxtester).SID.Value
+          secedit /export /cfg "$env:TEMP\sec.inf" /areas USER_RIGHTS | Out-Null
+          $inf = Get-Content "$env:TEMP\sec.inf"
+          if ($inf -match '^SeBatchLogonRight') { $inf = $inf -replace '^(SeBatchLogonRight = .*)$', "`$1,*$sid" }
+          else { $inf = $inf -replace '^\[Privilege Rights\]$', "[Privilege Rights]`r`nSeBatchLogonRight = *$sid" }
+          Set-Content "$env:TEMP\sec.inf" $inf -Encoding Unicode
+          secedit /configure /db "$env:TEMP\sec.sdb" /cfg "$env:TEMP\sec.inf" /areas USER_RIGHTS | Out-Null
           # A scheduled task runs Setup as that user with a normal (limited) token, like a double-click would.
           $log = "$env:PUBLIC\setup.log"
           $act = New-ScheduledTaskAction -Execute "$env:PUBLIC\Rushworxs-Form1-Setup.exe" -WorkingDirectory $env:PUBLIC `
@@ -190,7 +198,7 @@ jobs:
           Register-ScheduledTask -TaskName rxsetup -Action $act -Settings $set -User rxtester -Password $plain `
               -RunLevel Limited | Out-Null
           Start-ScheduledTask -TaskName rxsetup
-          Start-Sleep 5
+          for ($i = 0; $i -lt 12 -and (Get-ScheduledTaskInfo -TaskName rxsetup).LastTaskResult -eq 267011 -and (Get-ScheduledTask -TaskName rxsetup).State -ne "Running"; $i++) { Start-Sleep 5 }
           for ($i = 0; $i -lt 300 -and (Get-ScheduledTask -TaskName rxsetup).State -eq "Running"; $i++) { Start-Sleep 5 }
           $info = Get-ScheduledTaskInfo -TaskName rxsetup
           "Setup finished with code $($info.LastTaskResult)"
