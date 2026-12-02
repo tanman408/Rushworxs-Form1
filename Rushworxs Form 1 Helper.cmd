@@ -3,7 +3,13 @@ rem Double-click to open the Rushworxs Form 1 Helper in your browser (the window
 setlocal
 cd /d "%~dp0"
 if not exist .venv\Scripts\python.exe (
-  echo Not installed yet: double-click install.cmd first.
+  echo First time on this computer: setting up the helper. This takes a few minutes.
+  echo.
+  call install.cmd
+)
+if not exist .venv\Scripts\python.exe (
+  echo.
+  echo Setup didn't finish: see the messages above.
   pause
   exit /b 1
 )
