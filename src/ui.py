@@ -2017,10 +2017,10 @@ def backup_flow():
 
 
 def update_setting_flow():
-    """Settings > New versions: ask GitHub once a day at start (the default), or never by itself."""
+    """Settings > New versions: ask GitHub every 6 hours (the default), or never by itself."""
     t = _settings()
     on = questionary.select("New versions:", default="on" if update.enabled(t) else "off", choices=[
-        questionary.Choice("Tell me when one is out (asks GitHub once a day, nothing personal is sent)", "on"),
+        questionary.Choice("Tell me when one is out (asks GitHub every few hours, nothing personal is sent)", "on"),
         questionary.Choice("Don't check by itself (Advanced > Check for a new version now still works)", "off")]).ask()
     if on is None:
         return
@@ -2080,7 +2080,7 @@ def menu():
     atf.emit, atf.ask = P.emit, P.ask
     if not (atf.DATA / "trust.yaml").exists():
         settings_flow(first=True)
-    checking = update.check_in_background()  # GitHub, at most once a day; the home screen shows the answer once it's in
+    checking = update.check_in_background()  # GitHub, at most every 6 h; the home screen shows the answer once it's in
     if not atf.server_settings():
         if not atf.SUPP.exists():
             atf.save_rows([])
@@ -2089,7 +2089,7 @@ def menu():
         atf.backfill_from_approval_pdfs()
     except Exception:  # e.g. the server can't be reached: tried again next time
         pass
-    if checking:  # a check is due (once a day): give GitHub up to 2 s, so the first home screen can say what it found
+    if checking:  # a check is due (every 6 h): give GitHub up to 2 s, so the first home screen can say what it found
         checking.join(2)
     while True:
         server = atf.server_settings()

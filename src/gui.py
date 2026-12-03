@@ -90,6 +90,7 @@ def state():
     except Exception as e:
         probs = [str(e)]
     last = rows[-1] if rows else {"serial_number": "", "caliber": "", "overall_length": ""}
+    update.check_in_background()  # due (every 6 h) = ask GitHub now; the next home screen shows the answer
     new = update.available()
     st = atf.SERVER_STATE if atf.server_settings() else {}
     return {
@@ -836,7 +837,7 @@ def make_handler(key, port_ref, stop):
                       "/api/add": add_suppressors, "/api/preview": preview_serials, "/api/prepare": prepare,
                       "/api/file": JOB.start, "/api/approvals": JOB.start_approvals, "/api/resolve": resolve,
                       "/api/add-nfa": add_nfa, "/api/practice": JOB.start_practice, "/api/cleo": JOB.start_cleo,
-                      "/api/cleo-list": lambda b: cleo_list(), "/api/update": JOB.start_update,
+                      "/api/cleo-list": lambda b: cleo_list(), "/api/update": JOB.start_update, "/api/check-update": check_update,
                       "/api/edit": edit_queued, "/api/remove": remove_queued, "/api/row": row_detail,
                       "/api/open-approved": open_approved, "/api/export": export_excel, "/api/builds": builds,
                       "/api/build-finder": build_finder, "/api/answer": lambda b: (JOB.answer(b.get("id"), b.get("text")), {"ok": True})[1],
@@ -969,6 +970,19 @@ def prepare_engine():
     except Exception:
         pass
     return update.check_in_background()
+
+
+def check_update(body=None):
+    """More… > Check for updates: ask GitHub now, whatever the last check said."""
+    try:
+        update.check_now()
+    except update.UpdateError as e:
+        return {"ok": False, "msg": f"Couldn't check: {e}. Check the internet connection and try again."}
+    new = update.available()
+    if new:
+        return {"ok": True, "update": new.get("version"),
+                "msg": f"Version {new.get('version')} is out (you have {atf.__version__}). Use Update now on the home page."}
+    return {"ok": True, "update": None, "msg": f"You have the newest version ({atf.__version__})."}
 
 
 def _ensure_inventory():

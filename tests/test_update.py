@@ -84,6 +84,30 @@ def test_check_remembers_the_answer_for_a_day(github):
     assert len(gh["asked"]) == 2                                                  # stale: asked again
 
 
+def test_asks_again_after_six_hours_and_the_window_can_ask_now(configured, github):
+    """1.8.2 sat unseen for most of a day (Tanner, Dec 2 2026): the answer was kept 20 h and the window never asked
+    again while open. Now: due after 6 h, every home screen starts a due check, and More > Check for updates asks now."""
+    import gui
+    gh = github(release=release_json(version=CUR))
+    assert update.check()["version"] == CUR and update.available() is None
+    cache = json.loads((atf.OUT / "update_check.json").read_text())
+    cache["checked"] = (datetime.now() - timedelta(hours=7)).isoformat()
+    (atf.OUT / "update_check.json").write_text(json.dumps(cache))
+    github(release=release_json())
+    t = update.check_in_background()
+    assert t is not None
+    assert update.check_in_background() is None                                   # one at a time
+    t.join(5)
+    assert update.available()["version"] == NEXT
+    github(release=release_json(version=CUR))
+    assert gui.check_update()["update"] is None                                   # asked now, not from the cache
+    github(release=release_json())
+    d = gui.check_update()
+    assert d["update"] == NEXT and "Update now" in d["msg"]
+    github()
+    assert gui.check_update()["ok"] is False
+
+
 def test_offline_and_odd_answers_show_nothing(github):
     github()
     assert update.check() is None and update.available() is None

@@ -118,8 +118,8 @@ shows what's new, asks, and then updates the folder itself: with Git it moves to
 it downloads the release from GitHub and replaces the program files (the old ones are kept in `.update-backup`). Your
 `data`, `forms` and `out` folders are never touched, new Python packages are installed if needed, and the menu
 starts again (Windows: start `.\atf.cmd` again). It won't update while a row is pending. The helper asks GitHub at
-most once a day and sends nothing personal; turn that off in **Settings > New versions**, and check by hand with
-**Advanced > Check for a new version now** (or `./atf update`). Version 1.2.4 and older don't have this yet: update
+most every 6 hours and sends nothing personal; turn that off in **Settings > New versions**, and check by hand with
+**More… > Check for updates** in the window, **Advanced > Check for a new version now** in the menu (or `./atf update`). Version 1.2.4 and older don't have this yet: update
 those once by hand (`git pull`, or the new ZIP with your `data`, `forms` and `out` folders copied in).
 [CHANGELOG.md](CHANGELOG.md) lists what's new in each release; to hear about releases on GitHub too, choose
 **Watch > Custom > Releases** on the repository page.

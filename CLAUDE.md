@@ -62,6 +62,8 @@ Tests: `tests/test_gui_settings.py`, browser runs in `tests/test_gui_page.py`.
 Stage 3 (2026-12-01): `gui.approvals_run(job)` = ui.approvals_flow (Job kind "approvals"; a `report` event, its two
 questions via `job.ask` "[Y/n]" = Yes/No buttons), `gui.resolve` (/api/resolve), `gui.add_nfa` (/api/add-nfa, the
 markings photo kept in data/files). `Job._launch(kind, target)`: one eForms run at a time, whatever the kind.
+Updates in the window (1.8.3): `/api/state` starts a due check (`update.check_in_background`, one thread at a
+time), home looks again 5 s after the page opens, More… > Check for updates = `/api/check-update` (`update.check_now`).
 Stage 4 (2026-12-01): jobs `practice` (`practice_run`, submit=False), `cleo` (`cleo_run` = cleo_packets_flow), `update`
 (`update_run`; the page then offers Close the helper), all through `Job._guarded`; re-file = the File flow with
 `force` (one filed/disapproved row, `refile_ok` tick required); `/api/row` (row page), `/api/edit` + `/api/remove`
@@ -340,7 +342,7 @@ plain CLI, kept for debugging/scripting:
   Tests: `server/tests/test_status.py`. Live 2026-11-25: the real container updated itself 1.5.0 -> 1.6.3 with
   `atf-server update --yes` (backup, fetch, pip, merge, restart; same server id and CA).
 - **Updates** (`src/update.py`, stdlib; added 2026-11-08): `check()` = GitHub `releases/latest` of SK360/eforms-form1
-  (drafts/pre-releases never count), at most every 20 h, answer in `out/update_check.json`; `menu()` starts it in a
+  (drafts/pre-releases never count), at most every 6 h (was 20 h until 1.8.3: 1.8.2 sat unseen for most of a day), answer in `out/update_check.json`; `menu()` starts it in a
   thread (`check_in_background`, only when due; joined up to 2 s before the first home screen), so `home()` only reads the file (`available()`: newer than `__version__`) and shows
   a line + the menu item "⬆ Update to version …" (`ui.update_flow`: release notes, `blockers()` = a pending row or a
   server outbox entry, confirm with `auto_enter=False`, `apply()`, then `restart()` = os.execv on POSIX; Windows

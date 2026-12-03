@@ -7,6 +7,17 @@ To update: from the next version on, the menu offers **⬆ Update to version …
 Git, `git pull` in the folder, then run `./install.sh` (Windows: `.\install.cmd`) again in case the requirements
 changed. Without Git, download the new release's ZIP and copy your `data`, `forms` and `out` folders into the new copy.
 
+## 1.8.3 (2026-12-02)
+
+### Fixed
+- **A new version could take a day to show.** The helper kept GitHub's answer for 20 hours and the window only asked
+  when it started, so 1.8.2 didn't show up for people who had opened it recently. Now it asks again after 6 hours,
+  also while the window stays open (each time you go back to the home page), and the home page looks again a few
+  seconds after it opens.
+
+### New
+- **More… → Check for updates** asks GitHub right away and says whether a newer version is out.
+
 ## 1.8.2 (2026-12-01)
 
 ### New

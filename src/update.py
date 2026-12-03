@@ -1,6 +1,6 @@
 """New versions: tell the user one is out, and update the helper from the menu (or `./atf update`). Stdlib only.
 
-Check: GitHub's "latest release" of tanman408/rushworxs-form1 (drafts and pre-releases never count), at most once a day,
+Check: GitHub's "latest release" of tanman408/rushworxs-form1 (drafts and pre-releases never count), at most every 6 hours,
 in a background thread at menu start; the answer is kept in out/update_check.json, so the home screen reads a file
 and never waits for the network. Offline or GitHub not answering = nothing shown. Off with `update_check: false` in
 data/trust.yaml (Settings > New versions). Nothing personal is sent: one anonymous GET with a generic User-Agent.
@@ -37,7 +37,7 @@ LATEST_API = f"https://api.github.com/repos/{REPO}/releases/latest"
 ZIP_URL = "https://github.com/" + REPO + "/archive/refs/tags/{tag}.zip"
 ZIP_HOSTS = ("github.com", "codeload.github.com")  # where the ZIP may come from (github.com redirects to codeload)
 APP = atf.ROOT  # the helper's folder (tests point it at a temp folder)
-EVERY = timedelta(hours=20)  # check at most this often
+EVERY = timedelta(hours=6)  # check at most this often (was 20 h: a release could wait a whole day to show)
 MAX_ZIP = 60 * 1024 * 1024
 # Never written by an update, whatever a ZIP contains: the user's records, their browser session, the Python env.
 PERSONAL = ("data", "out", "forms", ".browser-profile", ".venv", ".uv", ".git", ".update-backup", "CLAUDE.local.md")
@@ -142,12 +142,27 @@ def check(force=False):
     return latest
 
 
+def check_now():
+    """Ask GitHub now and remember the answer; UpdateError if it can't tell (the window's Check for updates)."""
+    latest = fetch_latest()
+    _write_cache({"checked": datetime.now().isoformat(timespec="seconds"), "latest": latest})
+    return latest
+
+
+_BG = {"thread": None}
+
+
 def check_in_background():
-    """At menu start, when a check is due: ask GitHub in a thread (the menu waits for it 2 s at most). Returns the
-    thread, or None (off, or asked recently)."""
+    """When a check is due: ask GitHub in a thread (the menu waits for it 2 s at most; the window asks on every home
+    screen, so one left open finds a new release too). Returns the thread, or None (off, asked recently, or one is
+    already asking)."""
+    t = _BG["thread"]
+    if t is not None and t.is_alive():
+        return None
     if not enabled() or not _due(_read_cache()):
         return None
     t = threading.Thread(target=check, daemon=True, name="update-check")
+    _BG["thread"] = t
     t.start()
     return t
 
