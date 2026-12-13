@@ -1,0 +1,36 @@
+# Publishes a release by itself once the tests pass on main and the version in src/atf.py has no release yet
+# (Tanner, Dec 13 2026: "I don't want to publish the updates anymore"). The notes are that version's CHANGELOG
+# section. Then it starts release.yml to build and attach Setup.exe + the ZIP (a release made with the workflow's own
+# token doesn't start other workflows by itself; asking for a run does).
+name: auto-release
+on:
+  workflow_run:
+    workflows: [tests]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  publish:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Publish this version if it isn't yet
+        run: |
+          V=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/atf.py)
+          [ -n "$V" ] || { echo "no version found"; exit 1; }
+          if gh release view "v$V" >/dev/null 2>&1; then echo "v$V is already out"; exit 0; fi
+          awk -v v="$V" '$0 ~ "^## "v" "{f=1;print;next} /^## /{if(f)exit} f' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "CHANGELOG.md has no section for $V"; exit 1; }
+          gh release create "v$V" --target "$SHA" --title "v$V" --notes-file notes.md
+          gh workflow run release.yml -f tag="v$V"
+          echo "published v$V"
