@@ -8,6 +8,7 @@ on:
     workflows: [tests]
     types: [completed]
     branches: [main]
+  workflow_dispatch:          # by hand: publish main's version now (its tests must already have passed)
 
 permissions:
   contents: write
@@ -15,18 +16,18 @@ permissions:
 
 jobs:
   publish:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
-      SHA: ${{ github.event.workflow_run.head_sha }}
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - name: Publish this version if it isn't yet
         run: |
-          V=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/atf.py)
+          V=$(sed -n 's/^__version__ = "\([^"]*\)".*/\1/p' src/atf.py)
           [ -n "$V" ] || { echo "no version found"; exit 1; }
           if gh release view "v$V" >/dev/null 2>&1; then echo "v$V is already out"; exit 0; fi
           awk -v v="$V" '$0 ~ "^## "v" "{f=1;print;next} /^## /{if(f)exit} f' CHANGELOG.md > notes.md
