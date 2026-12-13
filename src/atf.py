@@ -49,7 +49,7 @@ from pathlib import Path
 import yaml
 from pypdf import PdfReader
 
-__version__ = "1.8.3"  # bump with each release; CHANGELOG.md says what changed
+__version__ = "1.8.4"  # bump with each release; CHANGELOG.md says what changed
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA, OUT, FORMS = ROOT / "data", ROOT / "out", ROOT / "forms"
@@ -1630,7 +1630,16 @@ def _capture_loop(page, save_to=None, ctx=None):
     With save_to, each record is appended there and a one-line summary is printed; otherwise the dump is printed."""
     while ask("> ").strip().lower() != "q":
         cur = ctx.pages[-1] if ctx is not None and ctx.pages else page
-        d = _dump_page(cur)
+        try:                                   # Enter pressed mid-load (a sign-in redirect) used to crash it all
+            try:
+                cur.wait_for_load_state("domcontentloaded", timeout=10000)
+            except Exception:
+                pass
+            d = _dump_page(cur)
+        except Exception as e:
+            print(f"  couldn't record that page yet ({str(e).splitlines()[0][:90]}). "
+                  "Wait until it's done loading, then press Enter again.")
+            continue
         if not save_to:
             print(json.dumps(d, indent=1))
             continue

@@ -7,6 +7,12 @@ To update: from the next version on, the menu offers **⬆ Update to version …
 Git, `git pull` in the folder, then run `./install.sh` (Windows: `.\install.cmd`) again in case the requirements
 changed. Without Git, download the new release's ZIP and copy your `data`, `forms` and `out` folders into the new copy.
 
+## 1.8.4 (2026-12-13)
+
+### Fixed
+- **Capture portal pages no longer quits if you press Enter while a page is still loading** (a sign-in redirect used
+  to close the browser). It waits for the page, and if it still can't read it, it says to press Enter again.
+
 ## 1.8.3 (2026-12-02)
 
 ### Fixed
